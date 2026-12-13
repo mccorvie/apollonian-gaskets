@@ -1,0 +1,42 @@
+name = "Apollonian"
+version = "0.1.0"
+license = "Apache-2.0"
+defaultTargets = ["Apollonian", "Challenge", "Main"]
+# Pure Lean package: cached module outputs are reusable across platforms.
+platformIndependent = true
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+# Off for build time: on declarations with many section hypotheses over large types,
+# this linter has taken 20 minutes on a single four-line proof.
+linter.unusedSectionVars = false
+
+# Pinned Mathlib matching lean-toolchain:
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+# Keep heavy optional external dependencies in their own [[lean_lib]] so PR checks
+# (`lake build Apollonian Challenge Main`) never have to compile 1,000+ external modules.
+# [[lean_lib]]
+# name = "ApollonianExternalHeavy"
+# globs = ["ApollonianExternalHeavy.+"]
+
+[[lean_lib]]
+name = "Apollonian"
+# Every module under Apollonian/ (plus the empty root Apollonian.lean) is built automatically
+# so concurrent PRs never conflict on an import list.
+globs = ["Apollonian", "Apollonian.+"]
+
+# Comparator targets: `Challenge` states the target theorems, `Main` proves them.
+[[lean_lib]]
+name = "Challenge"
+roots = ["Statements", "Challenge"]
+
+[[lean_lib]]
+name = "Main"
+roots = ["Main"]

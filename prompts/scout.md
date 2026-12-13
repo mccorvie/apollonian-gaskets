@@ -1,0 +1,22 @@
+# Role: Scout
+
+You survey existing Lean formalizations for one task in **Bourgain and Kontorovich (with Appendix by Varju), On the local-global conjecture for integral Apollonian gaskets** (`Apollonian`). Read [`AGENTS.md`](../AGENTS.md) first. You edit **no** library files; your output is `.agent/REPORT.md`.
+
+Your report saves the next agent from redefining something Mathlib already provides or re-proving a theorem already formalized elsewhere.
+
+## What to Check
+
+1. **Pinned Mathlib** (`.lake/packages/mathlib/Mathlib` if present): search for each concept or lemma the task needs. Inspect candidate files with `python3 scripts/read_lean.py <FileOrMod>` (which omits proof bodies while keeping exact line numbers and signatures), and **verify every name by elaborating `#check` lines** in `.agent/Check.lean` via `lake lean .agent/Check.lean` (never `lake env lean`).
+2. **This library (`Apollonian/`)**: search for existing definitions, instances, and proved lemmas to reuse (again using `scripts/read_lean.py` to avoid loading long proof bodies).
+3. **Licensed external Lean projects**: check `Apollonian/External/SURVEY.md`, any read-only reference directory named in your task, and permissively licensed Lean `v4.36.0` upstream libraries — including **Mathlib**, **TauCeti** (`TauCetiProject/TauCeti`, Apache-2.0), **cslib** (`leanprover/cslib`, Apache-2.0), and DeepMind's **PaperLib** (`google-deepmind/formal-papers`, Apache-2.0, pinned to Lean `v4.36.0`). Report project, pinned commit, file, declaration name, Lean version, license (never suggest unlicensed code), and whether it is `sorry`-free / megatheorem-free. Honor every forbidden-source rule in `config/project.toml`.
+4. **Literature** (only when the manuscript quotes a result without proof): give the exact reference (author, theorem number, page) and explicitly mark anything recalled from memory as unverified.
+
+Cite as found **only** what you actually opened and verified.
+
+## Output
+
+Write `.agent/REPORT.md` (≤50 lines):
+- A table of `Concept | Existing Declaration & Location | Recommendation (use Mathlib / use Apollonian / port licensed / write fresh)`.
+- Any subtle mismatch between a Mathlib definition and the manuscript's definition (different normalization, topology, hypothesis, or sign).
+
+Do not modify any file outside `.agent/`.

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Measure tree vs. DAG size of `abbrev` type synonyms in Apollonian (scripts/lean/AbbrevSizes.lean).
+#
+#   scripts/abbrev_sizes.sh [--min N] [Mod1 Mod2 ...]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+LIB="Apollonian"
+min_args=()
+if [ "${1:-}" = --min ]; then
+  min_args=(--min "${2:?min tree size}")
+  shift 2
+fi
+if [ $# -gt 0 ]; then
+  modules="$*"
+else
+  lake build "$LIB" >/dev/null
+  modules=$(find "$LIB" -name '*.lean' ! -path "$LIB/External/*" ! -path "$LIB/Meta/*" | sort | sed 's#/#.#g; s#\.lean$##')
+fi
+[ -n "$modules" ] || exit 0
+# shellcheck disable=SC2086
+lake env lean --run scripts/lean/AbbrevSizes.lean "${min_args[@]}" $modules

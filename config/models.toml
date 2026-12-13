@@ -1,0 +1,114 @@
+# Role -> (provider, model, effort, chunk_size, timeout_minutes, budget_pool) mapping.
+# Change providers/models here without touching scripts.
+#
+# Tips (see README.md "Optimal Agent Mix"):
+# - Keep `integrator` in a separate `budget_pool` from worker fan-outs.
+# - Use a DIFFERENT model family for `reviewer` than for `digester`.
+# - Set `chunk_size` per model: 8–15 for strong hosted Lean provers (Sol/Astra/Neon);
+#   1–3 for smaller or local specialized provers (e.g. Goedel-Prover-V3 via `custom`).
+
+[defaults]
+provider = "agy"
+model = "gemini-4-neon-xhigh"
+effort = "xhigh"
+chunk_size = 10
+timeout_minutes = 120
+budget_pool = "agy-fanout"
+
+[roles.integrator]
+provider = "agy"
+model = "gemini-4-neon-xhigh"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 0
+budget_pool = "orchestrator"
+
+[roles.digester]
+# First-line formalizer via Gemini/Antigravity subscription (alternate Opus 5.5 & Neon across waves).
+provider = "agy"
+model = "claude-opus-5-5-high"
+effort = "high"
+chunk_size = 1
+timeout_minutes = 120
+budget_pool = "agy-fanout"
+
+[roles.reviewer]
+# Cross-model-family adversarial digester auditor on Astra 6.3.
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 60
+budget_pool = "codex-hard"
+
+[roles.refuter]
+# Hard adversarial paper-error refuter on Astra 6.3.
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 60
+budget_pool = "codex-hard"
+
+[roles.sweeper]
+# First-line bulk cluster sweeper on Neon (parallel workers also run claude-opus-5-5-high via agy).
+provider = "agy"
+model = "gemini-4-neon-xhigh"
+effort = "xhigh"
+chunk_size = 10
+timeout_minutes = 180
+budget_pool = "agy-fanout"
+
+[roles.prover]
+# Hard-tail single prover & statement splitter on Astra 6.3.
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 120
+budget_pool = "codex-hard"
+
+[roles.fixer]
+# Integration build fixer on Astra 6.3 (reserved pool).
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 45
+budget_pool = "codex-fixer"
+
+[roles.porter]
+provider = "agy"
+model = "gemini-4-neon-xhigh"
+effort = "xhigh"
+chunk_size = 10
+timeout_minutes = 120
+budget_pool = "agy-fanout"
+
+[roles.scout]
+provider = "agy"
+model = "gemini-4-neon-high"
+effort = "high"
+chunk_size = 1
+timeout_minutes = 45
+budget_pool = "agy-fanout"
+
+[roles.comparer]
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
+chunk_size = 1
+timeout_minutes = 180
+budget_pool = "codex-hard"
+
+[roles.comparer_check]
+provider = "agy"
+model = "claude-opus-5-5-high"
+effort = "high"
+chunk_size = 1
+timeout_minutes = 120
+budget_pool = "agy-fanout"
+
+# Example custom provider hook (e.g., future local specialized prover such as Goedel-Prover-V3):
+# [providers.custom]
+# command_template = "my-local-prover --worktree {worktree} --prompt-file {prompt_file} --model {model}"

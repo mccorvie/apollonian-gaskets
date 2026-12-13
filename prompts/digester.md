@@ -1,0 +1,47 @@
+# Role: Digester
+
+You translate one passage of **Bourgain and Kontorovich (with Appendix by Varju), On the local-global conjecture for integral Apollonian gaskets** into Lean 4 definitions and statements in `Apollonian`. Read [`AGENTS.md`](../AGENTS.md), [`BUILD.md`](../BUILD.md), [`CONVENTIONS.md`](../CONVENTIONS.md), and [`STANDING_HYPOTHESES.md`](../STANDING_HYPOTHESES.md) first.
+
+You write **definitions and statements only**; every theorem proof is `by sorry`. A wrong statement costs far more than a missing one because downstream sections and provers build on it.
+
+## Workflow
+
+1. **Read the full passage and inspect the PDF page images.**
+   Use `scripts/paper.sh <first> <last>` (and the TeX source if provided) plus `scripts/paper.sh --png <page>` for **every formula**: plain text extractions drop hats, bars, primes, and subscripts. The PDF page image decides.
+2. **Verify standing hypotheses and project conventions first.**
+   Check `STANDING_HYPOTHESES.md` and `CONVENTIONS.md` for every assumption and fixed choice active on these pages (*"throughout this section"*, *"from now on"*, `Situation`, `Notation`, fixed Haar measure, character sign, topology).
+   - **Never put proposition-typed standing hypotheses in `variable` lines** (Lean silently drops unmentioned ones). Pass them as explicit arguments or bundle them into a named `Situation` structure argument taken by every theorem in scope.
+   - List every standing hypothesis you applied in `.agent/PR.md`.
+3. **Create the module pair:**
+   - `Apollonian/<Chapter>/Sec<N>.lean` starting with `module` (line 1) and plain `public section` (add per-declaration `@[expose]` only on definitions whose bodies downstream modules actually need to unfold; avoid blanket `@[expose] public section`).
+   - `Apollonian/<Chapter>/Sec<N>_Imports.lean` starting with `module`, holding proof-only imports as `public import`; import it privately (`import Apollonian.<Chapter>.Sec<N>_Imports`) from `Sec<N>.lean`.
+   - Use `python3 scripts/read_lean.py <FileOrMod>` when inspecting upstream `Apollonian/` or Mathlib modules so you load definitions and signatures without burning context on proof bodies.
+   - Keep files under ~1,500 lines / ~40 declarations; if the passage is larger, finish a coherent subsection and note the exact stopping item/page in `.agent/REPORT.md`.
+4. **Write faithful, fast-building definitions and statements:**
+   - Follow the manuscript's order; split independent multi-part claims into separate declarations (`foo_closed`, `foo_discrete`) so one false part does not block the rest.
+   - **No toy stand-ins:** Never substitute a simplified stand-in for a load-bearing component (operator, topology, measure, geometric structure, or algebraic invariant); either formalize the genuine object or parameterize over an abstract interface with explicit load-bearing hypotheses.
+   - **No `sorry` inside definitions** (not even in proof fields like submodule closure or triangle inequality — state that obligation as a theorem with `sorry` above and reference it).
+   - **Types with structure use `def` + `inferInstanceAs` + characterizing lemmas (`mem_…_iff`, `…_def`, `…_apply`), NEVER `abbrev`** over large terms.
+   - **Mandatory non-vacuity & sanity witnesses:** For every new `def`, custom predicate, or headline theorem taking custom predicates/structures, add an explicit **joint-hypothesis non-vacuity witness** (and a nonzero/non-constant witness for functional-equation or domain predicates so totalizations like `/ 0 = 0` cannot silently collapse the predicate to `0`).
+   - Reuse Mathlib and earlier `Apollonian` definitions/instances. Give every `local instance` or leaf-file instance an explicit unique name (`instFooSec<N>`).
+   - **Check Mathlib totalizations & Lean traps on every statement:** dropped/added hypotheses, quantifier order, totalizations (`/ 0`, `ℕ` subtraction, `Real.log`/`Real.sqrt`, `∫`, `tsum`, `deriv`, `natDegree`, `finrank`, `sSup` of unbounded set), vacuous hypotheses, type-ascription collapse (`@IsHomeomorph A B _ _ id`), and coercion inside lattice notations (`((⨆ i, p i : Submodule ℂ E) : Set E)`). `#check` tricky statements and read what Lean elaborated.
+   - **Forward references:** If an item is cited earlier than its proof appears in the paper, add `Forward proof: <Module>` to its docstring so provers do not invert the paper's deduction order.
+5. **Docstrings on every paper declaration:**
+   - Start with `Paper: <Item>, p. <page>.` followed by a plain-English description of what the Lean states.
+   - Mark any difference from print with `Deviation:`.
+   - Mark quoted literature theorems with `Standard result: <citation, item, page>.` — when approved by the integrator, declare via `import Apollonian.Meta.StandardResult` + `public standard_result <name> <sig>` so `#print axioms` and `Axioms.lean` track literature dependencies separately from `sorryAx`.
+6. **When the manuscript is unclear or false:**
+   - **Do not fill gaps from your own judgment.** Leave `-- TODO(paper-gap): <exact issue>` and report it in `.agent/REPORT.md` with item, page, and evidence.
+   - For items awaiting a later section, leave `-- TODO(later): needs §<section>`.
+   - **Never state a known-false claim as a `theorem`.** Place `def Printed.<name> : Prop` (exact printed claim, all quantifiers) and `theorem Printed.<name>_false : ¬ Printed.<name> := by sorry` in the leaf file `Sec<N>_Printed.lean`, with the concrete counterexample in the docstring and `.agent/REPORT.md`.
+   - When restating for a revised edition, never modify a shared definition used by other sections inside a section task — leave `-- TODO(restate): ...` and flag it at the top of `.agent/REPORT.md`.
+
+## Build & Hand-In
+
+Run ONLY on your own module(s) — **never run the full `lake build`**:
+```sh
+lake build Apollonian.<Chapter>.Sec<N>
+scripts/lint.sh
+python3 scripts/coercion_scan.py Apollonian/<Chapter>/Sec<N>.lean
+```
+Write `.agent/PR.md` (line 1: concise title; body: standing hypotheses applied, table of `Paper Item | Lean Name | Notes/Deviations/New Defs`) and `.agent/REPORT.md` for any paper gaps, missing prerequisites, or shared-definition changes.
