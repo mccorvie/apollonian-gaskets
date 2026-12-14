@@ -166,8 +166,15 @@ def setup_worktree(root: Path, task: dict, worker_id: str, build_seed: bool = Tr
     (wt / ".agent").mkdir(exist_ok=True)
     if (root / ".lake" / "packages").exists():
         os.symlink(root / ".lake" / "packages", wt / ".lake" / "packages")
-    if (root / "paper-local").is_dir() and not (wt / "paper-local").exists():
-        os.symlink(root / "paper-local", wt / "paper-local")
+    if (root / "paper-local").is_dir():
+        pl = wt / "paper-local"
+        if pl.is_symlink():
+            pl.unlink()
+        pl.mkdir(exist_ok=True)
+        for src in (root / "paper-local").iterdir():
+            dst = pl / src.name
+            if not dst.exists() and not dst.is_symlink():
+                os.symlink(src, dst)
     if (root / ".agent" / "pages").is_dir() and not (wt / ".agent" / "pages").exists():
         run(["cp", "-a", "--reflink=auto", str(root / ".agent" / "pages"), str(wt / ".agent" / "pages")], cwd=root)
     build_src = (seed / ".lake" / "build") if (seed and (seed / ".lake" / "build").is_dir()) else (root / ".lake" / "build")

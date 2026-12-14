@@ -5,7 +5,7 @@
 /.agent/
 /.formalizer/
 /telemetry/
-/paper-local/
+/paper-local
 /paper/*
 !/paper/.gitkeep
 
