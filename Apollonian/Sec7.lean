@@ -1,8 +1,6 @@
 module
 
 public import Apollonian.Sec3a
-public import Apollonian.Sec3b
-public import Apollonian.Sec3c
 public import Apollonian.Sec5b1
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Prod

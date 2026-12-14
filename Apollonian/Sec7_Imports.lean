@@ -1,5 +1,6 @@
 module
 
+public import Apollonian.Sec3c
 public import Mathlib.Analysis.Calculus.BumpFunction.InnerProduct
 public import Mathlib.Analysis.Calculus.BumpFunction.Normed
 public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap

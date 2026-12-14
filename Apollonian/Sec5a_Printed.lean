@@ -891,6 +891,23 @@ theorem Variant.unqualifiedSigned_false (P : Sec3.CircleParams) :
   have hBT_pos : 0 < B * Sec3.paramT N ^ Θ := mul_pos hB hTΘ_pos
   linarith
 
+/-- Joint input witness for `Variant.plusBox` (errata `E-511`): exhibits `Θ ∈ (δ - α, δ)`
+together with arbitrarily large scales `N` where `familyPairs fig1Root P N` is nonempty,
+`1 < T₂^(1/10)`, `n ∈ band N`, and `2x, y ∈ [X, 2X]`. Proved outright from `live_inputs`. -/
+theorem plusBox_inputs (P : Sec3.CircleParams) :
+    ∃ Θ : ℝ, Sec3.delta - P.C / (10 * (1 + P.C)) < Θ ∧ Θ < Sec3.delta ∧
+      ∀ L : ℕ, ∃ (N : ℕ) (x y n : ℤ), L ≤ N ∧
+        (Sec3.familyPairs fig1Root P N).Nonempty ∧
+        1 < P.T₂ N ^ (1 / 10 : ℝ) ∧ Sec3.band N n ∧
+        2 * (x : ℝ) ∈ Set.Icc (Sec3.paramX N) (2 * Sec3.paramX N) ∧
+        (y : ℝ) ∈ Set.Icc (Sec3.paramX N) (2 * Sec3.paramX N) := by
+  have hC := P.C_pos
+  have hα : 0 < P.C / (10 * (1 + P.C)) := by positivity
+  refine ⟨Sec3.delta - (P.C / (10 * (1 + P.C))) / 2,
+    by linarith, by linarith, fun L => ?_⟩
+  obtain ⟨N, p, x, y, n, _, _, hL, _, _, hp, hK, _, _, _, hn, hx, hy, _⟩ := live_inputs P L
+  exact ⟨N, x, y, n, hL, ⟨p, hp⟩, by linarith, hn, hx, hy⟩
+
 /-- Auxiliary variant refutation (box-restricted `+ T^Θ` test, errata `E-511`, zero local
 `sorry`; uses `Sec3.card_familyPairs_le`).
 For every `P : Sec3.CircleParams` and every exponent `Θ > Sec3.delta - P.C / (10 * (1 + P.C))`,
@@ -914,9 +931,9 @@ theorem Variant.plusBox_false (P : Sec3.CircleParams) (Θ : ℝ)
   let M₁ : ℕ := Nat.ceil ((30 : ℝ) ^ (100 / α))
   let M₂ : ℕ := Nat.ceil ((4 : ℝ) ^ ((200 : ℝ) / 99))
   let M₃ : ℕ := Nat.ceil (((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ)) + 1
-  let N : ℕ := max (max N₀ 16) (max M₁ (max M₂ M₃))
-  have hNN₀ : N₀ ≤ N := le_trans (le_max_left _ _) (le_max_left _ _)
-  have hN16 : 16 ≤ N := le_trans (le_max_right _ _) (le_max_left _ _)
+  obtain ⟨N, hN, _, _, _, _hF⟩ := large_data P (max (max N₀ 16) (max M₁ (max M₂ M₃)))
+  simp only [max_le_iff] at hN
+  obtain ⟨⟨hNN₀, hN16⟩, hM₁, hM₂, hM₃⟩ := hN
   have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
   have hN_nonneg : (0 : ℝ) ≤ (N : ℝ) := le_of_lt hN_pos
   let T : ℝ := Sec3.paramT N
@@ -931,7 +948,7 @@ theorem Variant.plusBox_false (P : Sec3.CircleParams) (Θ : ℝ)
     field_simp [h1C]
   have hK14 : 30 ≤ K := by
     have hNM₁ : (30 : ℝ) ^ (100 / α) ≤ (N : ℝ) :=
-      (Nat.le_ceil _).trans (by exact_mod_cast (le_trans (le_max_left _ _) (le_max_right _ _)))
+      (Nat.le_ceil _).trans (by exact_mod_cast hM₁)
     rw [hK_eq]
     have hTα : T ^ α = (N : ℝ) ^ (α / 100) := by
       rw [show T = (N : ℝ) ^ ((1 : ℝ) / 100) from rfl, ← Real.rpow_mul hN_nonneg]; congr 1; ring
@@ -943,8 +960,7 @@ theorem Variant.plusBox_false (P : Sec3.CircleParams) (Θ : ℝ)
       _ ≤ (N : ℝ) ^ (α / 100) := Real.rpow_le_rpow (by positivity) hNM₁ (by positivity)
   have hX4 : 4 ≤ X := by
     have hNM₂ : (4 : ℝ) ^ ((200 : ℝ) / 99) ≤ (N : ℝ) :=
-      (Nat.le_ceil _).trans (by exact_mod_cast (le_trans (le_max_left _ _)
-        (le_trans (le_max_right _ _) (le_max_right _ _))))
+      (Nat.le_ceil _).trans (by exact_mod_cast hM₂)
     calc (4 : ℝ) = ((4 : ℝ) ^ ((200 : ℝ) / 99)) ^ ((99 : ℝ) / 200) := by
           rw [← Real.rpow_mul (by norm_num)]; norm_num
       _ ≤ (N : ℝ) ^ ((99 : ℝ) / 200) := Real.rpow_le_rpow (by positivity) hNM₂ (by norm_num)
@@ -1063,8 +1079,7 @@ theorem Variant.plusBox_false (P : Sec3.CircleParams) (Θ : ℝ)
   have hupper : (F.card : ℝ) ≤ C₀ * T ^ Sec3.delta := hcard N (by omega)
   have hTε : 14 * (C₀ + 1) / c ≤ T ^ ε := by
     have hN_ge : ((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ) ≤ (N : ℝ) := by
-      have h1 : Nat.ceil (((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ)) + 1 ≤ N :=
-        le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))
+      have h1 : Nat.ceil (((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ)) + 1 ≤ N := hM₃
       have h2 : ((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ) ≤
           (Nat.ceil (((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ)) : ℝ) := Nat.le_ceil _
       have h3 : ((Nat.ceil (((14 * (C₀ + 1) / c) ^ (1 / ε)) ^ (100 : ℝ)) + 1 : ℕ) : ℝ) ≤

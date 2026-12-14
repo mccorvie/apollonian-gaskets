@@ -18,9 +18,9 @@ with their outright refutations (zero `sorry`, standard Lean axioms only; errata
    punctured arc `0 < |β| < 1 / (q * paramM N)`. Refuted outright for EVERY `P : CircleParams`
    (`Printed.prop_7_2_false`).
 2. `Printed.eq_7_8` — Stationary phase bound eq. (7.8), p. 42, read with the §1.4
-   uniform-in-`Υ` constant on the same family and arc domain for modes
-   `max |n| |m| ≤ D * |β| * T * X * (u * q₀)` (`D > 0`). Refuted outright for EVERY
-   `P : CircleParams` and every `D > 0` (`Printed.eq_7_8_false`).
+   uniform-in-`Υ` constant (and gasket-dependent cutoff `D > 0`) on the same family and arc
+   domain for modes `max |n| |m| ≤ D * |β| * T * X * (u * q₀)`. Refuted outright for EVERY
+   `P : CircleParams` (`Printed.eq_7_8_false`).
 
 Both refutations use the Fig. 1 root quadruple `fig1Root = (-11, 21, 24, 28)` and the
 parabolic family `(A^n, B^m)` with `A = S₁ S₂`, `B = S₃ S₄`, `n = ⌊√(3 T₁ / 16)⌋`,
@@ -51,13 +51,13 @@ on the true Apollonian family and punctured minor-arc domain for every `P : Circ
       C * (u : ℝ) * (Real.sqrt (q : ℝ) * |β| * paramT N)⁻¹
 
 /-- Paper: §7, eq. (7.8), p. 42, with §1.4, p. 4 (EXACT PRINTED CLAIM — FALSE, errata `E-701`).
-Reading the stationary-phase constant in (7.8) as independent of the smooth weight `Υ` (`∃ C`
-before `∀ Υ`, even allowing a weight-dependent threshold `N₀(Υ)`) fails on the true Apollonian
-family and punctured minor-arc domain for every `P : CircleParams` and every cutoff constant
-`D > 0` (already at the zero mode `(n, m) = (0, 0)`). -/
-@[expose] def Printed.eq_7_8 (P : CircleParams) (D : ℝ) : Prop :=
+Reading the stationary-phase constant in (7.8) as independent of the smooth weight `Υ` (`∃ D C`
+inside `∀ v` and before `∀ Υ`, even allowing a gasket-dependent cutoff `D > 0` and a
+weight-dependent threshold `N₀(Υ)`) fails on the true Apollonian family and punctured minor-arc
+domain for every `P : CircleParams` (already at the zero mode `(n, m) = (0, 0)`). -/
+@[expose] def Printed.eq_7_8 (P : CircleParams) : Prop :=
   ∀ v, IsPrimitiveRootQuadruple v →
-  ∃ C : ℝ, 0 < C ∧ ∀ Υ : SmoothWeight, ∃ N₀ : ℕ, 1 ≤ N₀ ∧
+  ∃ D C : ℝ, 0 < D ∧ 0 < C ∧ ∀ Υ : SmoothWeight, ∃ N₀ : ℕ, 1 ≤ N₀ ∧
   ∀ N : ℕ, N₀ ≤ N → ∀ p ∈ familyPairs v P N,
   ∀ u q r : ℕ, 1 ≤ u → Even u → (u : ℝ) < P.U N →
     1 ≤ q → (q : ℝ) < P.Q₀ N → r < q → Nat.Coprime r q →
@@ -944,14 +944,13 @@ theorem Printed.prop_7_2_false (P : CircleParams) : ¬ Printed.prop_7_2 P := by
   linarith
 
 /-- Paper: §7, eq. (7.8), p. 42, with §1.4, p. 4 (REFUTATION — PROVED OUTRIGHT, errata `E-701`).
-For EVERY `P : CircleParams` and every cutoff constant `D > 0`, the §1.4 uniform-in-`Υ` reading
-of stationary phase (7.8) fails on `fig1Root` with `(A^n, B^m)`, `q = 1`, `r = 0`, `u = 2`,
+For EVERY `P : CircleParams`, the §1.4 uniform-in-`Υ` reading of stationary phase (7.8) (with any
+gasket-dependent cutoff `D > 0`) fails on `fig1Root` with `(A^n, B^m)`, `q = 1`, `r = 0`, `u = 2`,
 `β = L / N`, `(n, m) = (0, 0)`, and `narrowWeight L`, where `‖Jf ... 0 0‖ ≥ X^2 / 2` while
 `H ≤ 1 / (|β| √|disc|) ≤ X^2 / (2 L)`, forcing `L ≤ C`. -/
-theorem Printed.eq_7_8_false (P : CircleParams) {D : ℝ} (hD : 0 < D) :
-    ¬ Printed.eq_7_8 P D := by
+theorem Printed.eq_7_8_false (P : CircleParams) : ¬ Printed.eq_7_8 P := by
   intro h
-  rcases h fig1Root fig1Root_isPrimitiveRootQuadruple with ⟨C, hC, hΥ⟩
+  rcases h fig1Root fig1Root_isPrimitiveRootQuadruple with ⟨D, C, hD, hC, hΥ⟩
   let L : ℝ := max 1 (C + 1)
   have hL : 1 ≤ L := le_max_left _ _
   have hL_pos : 0 < L := by linarith

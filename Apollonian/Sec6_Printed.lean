@@ -71,13 +71,13 @@ still refuted outright on `fig1Root` at $N = 48 m$, $n = 24 m + 13$. -/
         singularSeries v n ≤ C * (N : ℝ) ^ ε
 
 /-- Paper: §6, Theorem 6.1, eq. (6.7), p. 38 (EXACT PRINTED CLAIM — FALSE, errata `E-207`).
-Printed single-coordinate Theorem 6.1 at fixed §5 parameters `P : CircleParams`: `c` is
-independent of `Υ`, `s` satisfies `Sec3.seriesOK (admissible v) s`, and eq. (6.7) is stated for
-all `n` in `Sec3.band N n` without an admissibility guard. -/
-@[expose] def Printed.theorem_6_1 (P : Sec3.CircleParams) : Prop :=
+Printed single-coordinate Theorem 6.1 at fixed §5 parameters `P : CircleParams` and fixed smooth
+weight `Υ : SmoothWeight` (as fixed on p. 12): `s` satisfies `Sec3.seriesOK (admissible v) s`,
+and eq. (6.7) is stated for all `n` in `Sec3.band N n` without an admissibility guard. -/
+@[expose] def Printed.theorem_6_1 (P : Sec3.CircleParams) (Υ : Sec3.SmoothWeight) : Prop :=
   ∀ v, IsPrimitiveRootQuadruple v →
     ∃ s, Sec3.seriesOK (admissible v) s ∧
-      ∃ c : ℝ, 0 < c ∧ ∀ Υ : Sec3.SmoothWeight, ∃ N₀ : ℕ, ∀ N : ℕ, N₀ ≤ N →
+      ∃ c : ℝ, 0 < c ∧ ∃ N₀ : ℕ, ∀ N : ℕ, N₀ ≤ N →
         ∀ n, Sec3.band N n →
           c * s n * Sec3.paramT N ^ (Sec3.delta - 1) ≤ (Sec3.MN v Υ P N n).re
 
@@ -93,15 +93,16 @@ restricting (6.7) to `n ∈ admissible v` and allowing `c` to depend on `Υ`. -/
           c * s n * Sec3.paramT N ^ (Sec3.delta - 1) ≤ (Sec3.MN v Υ P N n).re
 
 /-- Paper: §6, Theorem 6.2, pp. 39–40 (EXACT PRINTED CLAIM — FALSE, errata `E-207`).
-Printed single-coordinate Theorem 6.2 at fixed §5 parameters `P : CircleParams` for the concrete
-`MNU` against `admissible v`. -/
-@[expose] def Printed.theorem_6_2 (P : Sec3.CircleParams) : Prop :=
+Printed single-coordinate Theorem 6.2 at fixed §5 parameters `P : CircleParams` and fixed smooth
+weight `Υ : SmoothWeight` for the concrete `MNU` against `admissible v`. -/
+@[expose] def Printed.theorem_6_2 (P : Sec3.CircleParams) (Υ : Sec3.SmoothWeight) : Prop :=
   ∀ v, IsPrimitiveRootQuadruple v →
     ∃ s, Sec3.seriesOK (admissible v) s ∧
       ∃ η c C : ℝ, 0 < η ∧ 0 < c ∧ 0 < C ∧
-        ∀ Υ : Sec3.SmoothWeight, ∃ N₀ : ℕ, ∀ N : ℕ, N₀ ≤ N →
+        ∃ N₀ : ℕ, ∀ N : ℕ, N₀ ≤ N →
           ({n | Sec3.band N n ∧ (Sec3.MNU v Υ P N n).re <
-            c * s n * Sec3.paramT N ^ (Sec3.delta - 1)}.ncard : ℝ) ≤ C * (N : ℝ) ^ (1 - η)
+            c * s n * Sec3.paramT N ^ (Sec3.delta - 1)}.ncard : ℝ) ≤
+            C * (N : ℝ) ^ (1 - η)
 
 /-- Paper: §6, p. 39 (EXACT PRINTED CLAIM — FALSE, errata `E-601`).
 Printed claim: "specifically that $\widehat{\mathfrak{t}} > 0$". -/
@@ -348,29 +349,27 @@ theorem Printed.theorem_6_1_fixedWeight_false (P : Sec3.CircleParams) (Υ : Sec3
   sorry
 
 /-- Paper: §6, Theorem 6.1, eq. (6.7), p. 38 (REFUTATION, errata `E-207`).
-Refutes the exact printed single-coordinate Theorem 6.1 (reduced to the stronger fixed-weight
-admissible-only refutation `Printed.theorem_6_1_fixedWeight_false` via `Sec3.exists_smoothWeight`). -/
-theorem Printed.theorem_6_1_false (P : Sec3.CircleParams) (hP : Sec3.Chosen P)
-    (hgap : Sec3.delta - P.Θ₁ < P.C / (1 + P.C)) :
-    ¬ Printed.theorem_6_1 P := by
+Refutes the exact printed fixed-weight single-coordinate Theorem 6.1 (reduced directly to the
+stronger fixed-weight admissible-only refutation `Printed.theorem_6_1_fixedWeight_false`). -/
+theorem Printed.theorem_6_1_false (P : Sec3.CircleParams) (Υ : Sec3.SmoothWeight)
+    (hP : Sec3.Chosen P) (hgap : Sec3.delta - P.Θ₁ < P.C / (1 + P.C)) :
+    ¬ Printed.theorem_6_1 P Υ := by
   intro h
-  obtain ⟨Υ⟩ := Sec3.exists_smoothWeight
   apply Printed.theorem_6_1_fixedWeight_false P Υ hP hgap
   intro v hv
-  obtain ⟨s, hs, c, hc, hΥ⟩ := h v hv
-  obtain ⟨N₀, hbound⟩ := hΥ Υ
+  obtain ⟨s, hs, c, hc, N₀, hbound⟩ := h v hv
   exact ⟨s, hs, c, hc, max N₀ 1, le_max_right _ _,
-    fun N hN n hband _hadm => hbound N (le_trans (le_max_left _ _) hN) n hband⟩
+    fun N hN n hband _ => hbound N (le_trans (le_max_left _ _) hN) n hband⟩
 
 /-- Paper: §6, Theorem 6.2, pp. 39–40 (REFUTATION, errata `E-207`).
-Refutes the exact printed single-coordinate Theorem 6.2 for `MNU`: on `fig1Root` with $N = 48 m$,
-the $m = N / 48$ odd admissible integers $n \equiv 13 \pmod{24}$ in `Sec3.band N n` satisfy
-$\sum |\mathcal{M}_N^U(n)| \ll N T^{\delta - 1} (N^\varepsilon / Q_0 + N^\varepsilon / U +
-Q_0^{-10}) = o(N^{1 - \varepsilon} T^{\delta - 1})$, contradicting at most $C N^{1 - \eta}$
+Refutes the exact printed fixed-weight single-coordinate Theorem 6.2 for `MNU`: on `fig1Root` with
+$N = 48 m$, the $m = N / 48$ odd admissible integers $n \equiv 13 \pmod{24}$ in `Sec3.band N n`
+satisfy $\sum |\mathcal{M}_N^U(n)| \ll N T^{\delta - 1} (N^\varepsilon / Q_0 + N^\varepsilon / U
++ Q_0^{-10}) = o(N^{1 - \varepsilon} T^{\delta - 1})$, contradicting at most $C N^{1 - \eta}$
 exceptions to $\operatorname{Re} \mathcal{M}_N^U(n) \ge c\,s(n)\,T^{\delta - 1}$. -/
-theorem Printed.theorem_6_2_false (P : Sec3.CircleParams) (hP : Sec3.Chosen P)
-    (hgap : Sec3.delta - P.Θ₁ < P.C / (1 + P.C)) :
-    ¬ Printed.theorem_6_2 P := by
+theorem Printed.theorem_6_2_false (P : Sec3.CircleParams) (Υ : Sec3.SmoothWeight)
+    (hP : Sec3.Chosen P) (hgap : Sec3.delta - P.Θ₁ < P.C / (1 + P.C)) :
+    ¬ Printed.theorem_6_2 P Υ := by
   sorry
 
 /-- Paper: §6, p. 39 (OUTRIGHT REFUTATION, errata `E-601`).

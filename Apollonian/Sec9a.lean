@@ -380,6 +380,31 @@ Deviation: E-904. Real-norm convention `IQPart v Υ P N Q (dualNePred v) = U * �
     (P : Sec3.CircleParams) (N Q : ℝ) : ℝ :=
   IQPart v Υ P N Q (dualNePred v)
 
+/-- Paper: §9, eq. (9.3), p. 48.
+Pointwise Cauchy–Schwarz in $u$ applied to `RNU_hat_eq_sum_Rfu_hat` and `completion_eq`, retaining
+the even/odd $u$ parity correction (`E-901`). -/
+theorem cauchy_9_3 (v : Fin 4 → ℤ) (Υ : Sec3.SmoothWeight)
+    (P : Sec3.CircleParams) {N : ℝ} (hN : 0 < N)
+    (q r : ℕ) (hq : 1 ≤ q) (hr : Nat.Coprime r q) (β : ℝ) :
+    ‖Sec3.RNU_hat v Υ P N ((r : ℝ) / q + β)‖ ^ 2 ≤
+      P.U N * ∑ u ∈ Finset.Ico 1 ⌈P.U N⌉₊,
+        ‖∑ p ∈ Sec3.familyPairs v P N,
+          let F := Sec5b.tag v p
+          eqChar q (-(r : ℤ) * F.shift) * eChar (-(F.shift : ℝ) * β) *
+            (∑ n ∈ symRes (q0Val q u), ∑ m ∈ symRes (q0Val q u),
+              lambdaEff F.form Υ (Sec3.paramX N) β q u n m *
+              SfEff F.form q u (r : ℤ) n m)‖ ^ 2 := by
+  sorry
+
+/-- Paper: §9, eq. (9.4), p. 48.
+Unsplit upper bound relating `Sec3.IQ` directly to the full expanded pair sum `IQSum` before
+diagonal/off-diagonal splitting (using the corrected Archimedean phase `e(β(a' - a))`, `E-903`). -/
+theorem unsplit_9_4 (v : Fin 4 → ℤ) (Υ : Sec3.SmoothWeight)
+    (P : Sec3.CircleParams) {N Q : ℝ} (hN : 0 < N) (hQ : 1 ≤ Q) :
+    Sec3.IQ v Υ P N Q ≤
+      P.U N * (IQSum v Υ P N Q (fun _ _ _ _ _ _ _ _ => True)).re := by
+  sorry
+
 /-- Paper: §9, eqs. (9.3)–(9.5), p. 48.
 Cauchy–Schwarz in $u$, completion (9.2), and diagonal/off-diagonal splitting give
 $\mathcal{I}_Q \le \mathcal{I}_Q^{(=)} + \mathcal{I}_Q^{(\neq)}$ for all $N > 0$ and $Q \ge 1$.
