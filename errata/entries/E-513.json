@@ -1,0 +1,15 @@
+{
+  "id": "E-513",
+  "chapter": "Sec5a",
+  "item": "Lemma 5.2 proof, Claim (5.18) and eqs. (5.19)–(5.21), pp. 24–25",
+  "page": "24-25",
+  "kind": "imprecise",
+  "summary": "In the proof of Claim (5.18) on p. 25, the manuscript invokes 'a linear change of variables' to assume (v_1, q) = 1 before forming P_gamma(V, Z) in eq. (5.19), claims height <= log T_1 (missing the factor 2 from ||gamma|| < 2 T_1), does not ensure primitivity of v_* in Claim (5.18), and omits the non-null case F(v_*) != 0 (mod q_0) in Case 2 (alongside typos gamma_1 vs gamma and < T_1 vs < 2 T_1 at the bottom of p. 24).",
+  "evidence": "A coordinate permutation cannot ensure (v_1, q) = 1 when gcd(v_j, q) > 1 for all j (e.g. for C_1^m v_0 on Fig. 1, entries 0, 1 are -11, 21 and entries 2, 3 are even, so no coordinate is a unit modulo any large q divisible by 66), while a unimodular change of variables mapping v = gamma_2 v_0 to e_1 needs a height bound before asserting log T_1. Assigning each prime power dividing q to a coordinate of v invertible there yields a divisor q' >= q^{1/4} with a unit coordinate and preserves heights (8^31 < 10^28 < 10^29 / 4). Independently, because the equations in (5.18) are homogeneous linear, 5x5 adjugate linear algebra (`Apollonian.Sec5a.claim_5_18`, proved outright) yields a primitive integral solution (v_*, z_*) whenever 120 R^4 < q without any change of variables or Hilbert Nullstellensatz.",
+  "checked_by": ["digester-35", "reviewer-task-35", "refuter-task-35"],
+  "settlement_wording": "Prove Claim (5.18) directly by 5x5 matrix adjugate rank elimination on rows (gamma_(0,0), ..., gamma_(0,3), -1) (requiring only 120 (2 T_1)^4 = 1920 T_1^4 < q) and divide (v', z') by gcd(v') so v_* is primitive (hence v_* != 0 mod q_0 for every prime q_0); in Case 2 handle both F(v_*) == 0 and F(v_*) != 0 (mod q_0) with q_0 ~ T_1^((delta - Theta_0)/4).",
+  "lean_names": [
+    "Apollonian.Sec5a.claim_5_18",
+    "Apollonian.Sec5a.lemma_5_2"
+  ]
+}

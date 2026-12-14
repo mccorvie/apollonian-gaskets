@@ -1,0 +1,16 @@
+{
+  "id": "E-514",
+  "chapter": "Sec5a",
+  "item": "Lemma 5.1 proof sketch (pp. 21–22) and Lemma 5.3 proof sketch (pp. 26–27)",
+  "page": "21-22, 26-27",
+  "kind": "gap",
+  "summary": "The smoothing sketches for Lemmas 5.1 and 5.3 contain three algebraic errors: (a) defining Psi_(q,gamma_1)(g) := Psi_q(g gamma_1) by right-translation places the smoothing perturbation g^(-1) between gamma_1 and gamma in f(gamma_1 g^(-1) gamma h), breaking eqs. (5.7)–(5.8) and Sobolev-norm uniformity as ||gamma_1|| -> infinity; (b) the displays on p. 22 pull sum_(gamma in Gamma_tilde(q)) outside the coset integral over (Gamma_tilde(q)\\G)^2 where the summand is not left-invariant; (c) p. 27 evaluates F_q at (gamma_1 gamma_0^(-1), e) instead of (gamma_0^(-1), e) (or (gamma_0^(-1) gamma_1, e) for f_(gamma_1)), mixes gamma_1 gamma_0^(-1) gamma_2' with gamma_1^(-1) gamma_0 gamma_2' / gamma_0 gamma_2' in (1)–(2), and writes T^delta where T_2^delta is intended on line 18.",
+  "evidence": "In Lemma 5.1, setting g = exp(eta X) and gamma = gamma_1^(-1) gives ||gamma_1 g^(-1) gamma|| = ||gamma_1 g^(-1) gamma_1^(-1)|| ~ eta ||gamma_1||^2 -> infinity while ||gamma_1 gamma|| = ||I|| = 2, violating eq. (5.8) for arbitrarily large ||gamma_1||; similarly right-translation of Psi_q by gamma_1 fails to preserve the K-Sobolev norm uniformly in gamma_1. Using left-translated bump psi(gamma_1^(-1) g) (or evaluating at (gamma_1^(-1), e) with perturbation on the outer side g^(-1) gamma_1 gamma h) and unfolding to the integral over G x G restores the intended proof of eqs. (5.3) and (5.22).",
+  "checked_by": ["digester-35", "reviewer-task-35", "refuter-task-35"],
+  "settlement_wording": "Smooth F_q(gamma_1^(-1), e) on the left of gamma_1 (replacing f(gamma_1 g^(-1) gamma h) by f(g^(-1) gamma_1 gamma h)), unfold the automorphized sum over Gamma_tilde(q)\\G to G x G before swapping sum and integral, and in Lemma 5.3 align the evaluation point and coset variable consistently with gamma_2 = gamma_1^(-1) gamma_0 gamma_2' and T_2^delta before summing over gamma_1.",
+  "lean_names": [
+    "Apollonian.Sec5a.lemma_5_1_left",
+    "Apollonian.Sec5a.lemma_5_1",
+    "Apollonian.Sec5a.lemma_5_3"
+  ]
+}
