@@ -1,0 +1,16 @@
+{
+  "id": "E-902",
+  "chapter": "Sec9",
+  "item": "§9, Propositions 9.3 and 9.4, eqs. (9.10) & (9.12)",
+  "page": "50-51",
+  "kind": "imprecise",
+  "summary": "Propositions 9.3 and 9.4 state only 'Assuming Q < X T' (unlike Proposition 9.2 and Theorem 9.5, which state X <= Q < M), omitting the lower bound X <= Q required throughout Section 9.",
+  "evidence": "Both proofs open with 'Returning to (9.6)', invoking Lemma 9.1, which requires Q >= X so that |beta u^2 f(x, y)| << X / Q <= 1 and the frequency cutoff U Q / X >= U >= 1. Without X <= Q (for instance at Q = 1 < X T), U Q / X = U / X << N^(-0.49) << 1, so the discrete box contains (0, 0) (cardinality >= 1) and cannot be bounded by (U Q / X)^4 or (U Q / X)^2 + T (U Q / X), and the printed Prop 9.4 factor U X^3 / (Q^2 T) * U T^delta = U^2 X^3 T^(delta - 1) exceeds the target N T^(2(delta - 1)) by a factor U^2 X T^(-delta) >> N^(9/20).",
+  "checked_by": ["scout-34", "digester-37", "reviewer-task-37"],
+  "settlement_wording": "State Propositions 9.3 and 9.4 under the full Section 9 range X <= Q < M (where M = X T), with eta, C > 0 uniform in Q in [X, M) and quantified before the smooth weight Upsilon.",
+  "lean_names": [
+    "Apollonian.Sec9.prop9_3",
+    "Apollonian.Sec9.prop9_4",
+    "Apollonian.Sec9.theorem9_5"
+  ]
+}

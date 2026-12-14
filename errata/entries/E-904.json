@@ -1,0 +1,22 @@
+{
+  "id": "E-904",
+  "chapter": "Sec9",
+  "item": "§9, eq. (9.9), p. 50",
+  "page": "50",
+  "kind": "imprecise",
+  "summary": "Eq. (9.9) writes I_Q^(=) = I_Q^(=,=) + I_Q^(=,!=) upon returning to (9.6), reusing the symbol I_Q^(=) from (9.5). A partition is additive before taking a global absolute value and on the nonnegative majorant on the RHS of (9.6), whereas taking separate complex norms loses additivity.",
+  "evidence": "Before taking norms, the diagonal complex pair sum splits additively (`IQSum_diag_eq_add`); after bounding termwise via Lemma 9.1, the nonnegative majorant `lemma9_1RHS` also splits additively (`lemma9_1RHS_diag_eq_add`). Defining the real quantities as separate norms `IQPart = U * ||IQSum||` loses additivity (e.g. |2 + (-1)| = 1 < |2| + |-1| = 3), yielding the triangle inequality `IQEq <= IQEqEq + IQEqNe` (`IQEq_le_IQEqEq_add_IQEqNe`).",
+  "checked_by": ["reviewer-task-37"],
+  "settlement_wording": "In (9.9) split the diagonal majorant on the right of (9.6) according to equality of the dual values, keeping any truncation error separate.",
+  "lean_names": [
+    "Apollonian.Sec9.IQPart",
+    "Apollonian.Sec9.IQEq",
+    "Apollonian.Sec9.IQNe",
+    "Apollonian.Sec9.IQEqEq",
+    "Apollonian.Sec9.IQEqNe",
+    "Apollonian.Sec9.IQ_le_IQEq_add_IQNe",
+    "Apollonian.Sec9.IQSum_diag_eq_add",
+    "Apollonian.Sec9.IQEq_le_IQEqEq_add_IQEqNe",
+    "Apollonian.Sec9.lemma9_1RHS_diag_eq_add"
+  ]
+}
