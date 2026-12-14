@@ -1,0 +1,15 @@
+{
+  "id": "E-523",
+  "chapter": "Sec5b",
+  "item": "Proofs of Lemmas 5.5 and 5.7 (multiplicativity of S_f and S)",
+  "page": "29, 31",
+  "kind": "false-as-printed",
+  "summary": "Literal multiplicativity of S_f(q_0, r; n, m) and S(q, q_0, ...) at fixed arguments fails for composite coprime moduli.",
+  "evidence": "For the Fig. 1 form of S1*S2, r = 1, n = m = 5, S_f mod 15 is 1/10 + i*sqrt(3)/30 while the product of mod-3 and mod-5 sums is 1/10 - i*sqrt(3)/30. For two (S1*S2)^h forms (h == 1, 7 mod 15) at q = q_0 = 15, u_0 = 1, frequencies (3, 3, 15, 15), S_15 = (3 - sqrt(5))/75 != (3 + sqrt(5))/75 = S_3 * S_5.",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Use twisted CRT factorization: for coprime b, c, e_{bc}(x) = e_b(c^{-1} x) e_c(b^{-1} x), carrying the modular inverses through all frequencies and reindexing the unit sum.",
+  "lean_names": [
+    "Apollonian.Sec5b.lemma5_5_bound",
+    "Apollonian.Sec5b.lemma5_7"
+  ]
+}

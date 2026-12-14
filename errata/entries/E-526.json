@@ -1,0 +1,12 @@
+{
+  "id": "E-526",
+  "chapter": "Sec5b",
+  "item": "Proof of Lemma 5.9, eqs. (5.34)–(5.35)",
+  "page": 32,
+  "kind": "imprecise",
+  "summary": "Lifting units mod q_0 to units mod q gives phi(q)/phi(q_0) lifts (not q/q_0), and when (a^2, p^j) = p^j the modular inverse of a_1 mod p^j need not exist.",
+  "evidence": "For q = 3, q_0 = 1 there are 2 units above 1 (not 3). For a = 237, p^j = 3, (a^2, 3) = 3 and a_1 is not invertible mod 3.",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Use phi(q)/phi(q_0) <= q/q_0 unit lifts, and invert a_1 only modulo p^j / (a^2, p^j) (taking the multiplied term to be 0 at modulus 1).",
+  "lean_names": ["Apollonian.Sec5b.lemma5_9"]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "E-528",
+  "chapter": "Sec5b",
+  "item": "Proof of Lemma 5.10 (completion of square after eq. 5.42)",
+  "page": 34,
+  "kind": "false-as-printed",
+  "summary": "The remainder 4 g^2 a^2 / C in completing the square for A' overstates AC - B^2 = a^2 by a factor of 4.",
+  "evidence": "For f(x, y) = A x^2 + 2 B x y + C y^2 with AC - B^2 = a^2, A' = C(i + g B/C)^2 + g^2 a^2 / C; on Fig. 1 with g = 1, the printed 4 g^2 a^2 / C <= A' fails (4 * 237^2 / 265 > 298).",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Write A' = C(i + g B/C)^2 + g^2 a^2 / C, whence g^2 <= A' C / a^2.",
+  "lean_names": ["Apollonian.Sec5b.lemma5_10"]
+}

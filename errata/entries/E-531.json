@@ -1,0 +1,15 @@
+{
+  "id": "E-531",
+  "chapter": "Sec5b",
+  "item": "Proof of Proposition 5.14, eq. (5.47)",
+  "page": "36-37",
+  "kind": "imprecise",
+  "summary": "The divisor sum applies Lemma 5.13 to d | 4a^2 even though Lemma 5.13 requires d | a^2, and a box containing (0, 0) reaches z = 0 outside Lemma 5.11.",
+  "evidence": "For odd a, d = 4 divides 4a^2 but not a^2 = AC - B^2; and f(0, 0) = 0 fails z >= 1 in Lemma 5.11.",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Isolate (m, n) = (0, 0) first (forcing (m', n') = (0, 0) by positive-definiteness, contributing <<_eps T^(1+eps) forms), and apply Lemma 5.13 to d / gcd(d, 4) | a^2 (losing at most a factor 2).",
+  "lean_names": [
+    "Apollonian.Sec5b.prop5_14",
+    "Apollonian.Sec5b.prop5_14_pairs"
+  ]
+}

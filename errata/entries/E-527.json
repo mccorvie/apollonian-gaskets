@@ -1,0 +1,15 @@
+{
+  "id": "E-527",
+  "chapter": "Sec5b",
+  "item": "Lemma 5.10 (eq. 5.40) and Proposition 5.14 (eq. 5.47)",
+  "page": "34, 36",
+  "kind": "gap",
+  "summary": "The proof of Lemma 5.10 bounds distinct coefficient triples (A, B, C), whereas the family F_T of (3.3) counts pairs (gamma_1, gamma_2) with multiplicity (needed in §9, eq. 9.12); collisions occur inside (3.3) and require a separate O_{v_0}(1) multiplicity bound.",
+  "evidence": "With H = S1*S2, the two distinct pairs p_i = (S1*S_i, S_i*S2*H^(h-1)) for i = 3, 4 both have product H^h, norms 10 and 24h(h-1)+10, and a = 208h^2+40h-11 on Fig. 1, producing an explicit collision inside (3.3) at s = 6, t = 6^D, h = ceil(sqrt(t)/4).",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Add a proof that each fixed orbit vector in (3.3) arises from O_{v_0}(1) pairs (gamma_1, gamma_2) (e.g., via Lorentz-pairing bounds on the time axis e = (1,1,1,1)/2 for F/2).",
+  "lean_names": [
+    "Apollonian.Sec5b.lemma5_10_pairs",
+    "Apollonian.Sec5b.prop5_14_pairs"
+  ]
+}

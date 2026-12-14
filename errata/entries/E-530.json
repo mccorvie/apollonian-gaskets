@@ -1,0 +1,12 @@
+{
+  "id": "E-530",
+  "chapter": "Sec5b",
+  "item": "Proof of Lemma 5.13, eq. (5.46)",
+  "page": 36,
+  "kind": "imprecise",
+  "summary": "Summing over all divisors w | d_1 while inverting l / w modulo d_1 / w requires keeping w = gcd(l, d_1) until after counting the residue class.",
+  "evidence": "For (A, B, C) = (1, 2, 8), d = d_1 = 4, (k, l) = (1, 2), the w = 1 term attempts to invert 2 mod 4.",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Keep w = gcd(l, d_1) when solving the congruence, then enlarge the resulting numerical bound to the sum over all w | d_1.",
+  "lean_names": ["Apollonian.Sec5b.lemma5_13"]
+}

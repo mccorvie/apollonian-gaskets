@@ -1,0 +1,15 @@
+{
+  "id": "E-525",
+  "chapter": "Sec5b",
+  "item": "Eqs. (5.32) and (5.34)",
+  "page": "31-32",
+  "kind": "false-as-printed",
+  "summary": "The congruence indicators in (5.32) and (5.34) insert a spurious factor of 2 before mB and m'B', contradicting (5.28)–(5.29).",
+  "evidence": "For the Fig. 1 occurrence (1, S1*S2) in both slots with q = q_0 = 9, u_0 = 1, (n, m) = (4, 1), (n', m') = (13, 1), we have 9 | a^2, C == 4, B == 7 (mod 9), nC == 7 == mB (mod 9), while 2mB == 5 != 7. Direct summation gives S = 6/9 (and distinct dual values differing by 37827), whereas both printed RHS formulas vanish.",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Use nC == mB (mod q~_0) and n'C' == m'B' (mod q~'_0) throughout (5.32) and (5.34), matching (5.28)–(5.29).",
+  "lean_names": [
+    "Apollonian.Sec5b.lemma5_7",
+    "Apollonian.Sec5b.lemma5_9"
+  ]
+}

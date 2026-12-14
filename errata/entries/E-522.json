@@ -1,0 +1,15 @@
+{
+  "id": "E-522",
+  "chapter": "Sec5b",
+  "item": "Lemma 5.11, eqs. (5.43)–(5.44)",
+  "page": "34-35",
+  "kind": "imprecise",
+  "summary": "Lemma 5.11 says 'determinant -4a^2' and the proof writes '-4a^2 = z_1 C - B^2', which has opposite sign to B^2 == -4a^2 (mod z_1); by eq. (2.16) and Lemma 5.10 the intended forms are positive-definite of discriminant -4a^2 (i.e. AC - B^2 = a^2) and z >= 1.",
+  "evidence": "For f(m, n) = A m^2 + 2 B m n + C n^2 in (2.16), AC - B^2 = a^2 > 0 (discriminant -4a^2). Writing -4a^2 = z_1 C - B^2 would give B^2 == +4a^2 (mod z_1), contradicting the minus sign in (5.44). With z_1 C - B^2 = a^2, B^2 == -a^2 (mod z_1) gives the stated upper bound with gcd(z, 4a^2)^(1/2) for z >= 1.",
+  "checked_by": ["digester-2", "refuter-task-2", "reviewer-task-2"],
+  "settlement_wording": "Use discriminant -4a^2, z_1 C - B^2 = a^2, and B^2 == -a^2 (mod z_1) for positive z >= 1.",
+  "lean_names": [
+    "Apollonian.Sec5b.lemma5_11",
+    "Apollonian.Sec5b.lemma5_11_gl"
+  ]
+}

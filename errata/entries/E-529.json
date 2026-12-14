@@ -1,0 +1,12 @@
+{
+  "id": "E-529",
+  "chapter": "Sec5b",
+  "item": "Proof of Lemma 5.11 ('Equal to' before eq. 5.44)",
+  "page": 35,
+  "kind": "false-as-printed",
+  "summary": "Distinct roots of B^2 == -a^2 (mod z_1) can yield equivalent quadratic forms, so the class count is at most (not equal to) the root count.",
+  "evidence": "For a = 237, z_1 = 5, roots B = 1 and B = 4 yield (5, 1, 11234) and (5, 4, 11237), which are GL_2(Z)-equivalent via (x + y, -y).",
+  "checked_by": ["reviewer-task-2"],
+  "settlement_wording": "Replace 'is equal to' before (5.44) by 'is at most' the number of solutions to B^2 == -a^2 (mod z_1).",
+  "lean_names": ["Apollonian.Sec5b.lemma5_11_gl"]
+}
