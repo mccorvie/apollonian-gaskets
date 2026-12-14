@@ -2,6 +2,9 @@ module
 
 public import Apollonian.Sec9a
 import Apollonian.Sec9_Imports
+import Mathlib.Analysis.Calculus.Deriv.Prod
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import PaperLib.NumberTheory.Divisor.WigertBound
 
 /-!
 # Section 9 (Part b): Minor Arcs III — Main Bounds and Witnesses (`Apollonian.Sec9b`)
@@ -577,6 +580,897 @@ theorem lemma9_1RHS_diag_eq_add (v : Fin 4 → ℤ) (P : Sec3.CircleParams)
     · simp [diagPred, dualEqPred, dualNePred, h1, h2]
   · simp [diagPred, dualEqPred, dualNePred, h1]
 
+section Truncation
+
+open scoped ContDiff
+open Sec3 Sec5b Finset
+
+private theorem charNorm (t : ℝ) : ‖eChar t‖ = 1 := by
+  rw [eChar, Complex.norm_exp]
+  simp
+
+private theorem charAdd (x y : ℝ) : eChar (x + y) = eChar x * eChar y := by
+  rw [eChar, Complex.ofReal_add, mul_add, Complex.exp_add]
+  rfl
+
+private theorem charLower {ξ : ℝ} (hξ : |ξ| ≤ 1 / 2) :
+    4 * |ξ| ≤ ‖eChar ξ - 1‖ := by
+  have hπ := Real.pi_pos
+  have he : eChar ξ = Complex.exp (Complex.I * ((2 * Real.pi * ξ : ℝ) : ℂ)) := by
+    rw [eChar]
+    congr 1
+    push_cast
+    ring
+  rw [he, Complex.norm_exp_I_mul_ofReal_sub_one, Real.norm_eq_abs, abs_mul,
+    abs_of_pos (by norm_num : (0 : ℝ) < 2), show 2 * Real.pi * ξ / 2 = Real.pi * ξ by ring]
+  have h := Real.mul_abs_le_abs_sin (x := Real.pi * ξ) (by
+    rw [abs_mul, abs_of_pos hπ]
+    nlinarith)
+  rw [abs_mul, abs_of_pos hπ, ← mul_assoc, div_mul_cancel₀ _ hπ.ne'] at h
+  linarith
+
+-- Translate the sampling grid by a single mesh. The two boundary terms vanish.
+private noncomputable def gridSum (g : ℝ × ℝ × ℝ → ℂ) (a : ℝ × ℝ)
+    (m : ℕ) (h ξ t : ℝ) : ℂ :=
+  ∑ j ∈ range m, g (t + h * j, a) * eChar (-(ξ * j))
+
+private theorem gridShift (g : ℝ × ℝ × ℝ → ℂ)
+    (hg : ∀ x : ℝ × ℝ × ℝ, x.1 ∉ Set.Icc (1 : ℝ) 2 → g x = 0)
+    (a : ℝ × ℝ) (m : ℕ) (h ξ t : ℝ) (ht : 0 ≤ t) (ht' : t < 1) (hm : 2 < h * m) :
+    gridSum g a m h ξ (t + h) = eChar ξ * gridSum g a m h ξ t := by
+  let F := fun j : ℕ => g (t + h * j, a) * eChar (-(ξ * j))
+  have h0 : F 0 = 0 := by
+    simp only [F, Nat.cast_zero, mul_zero, add_zero, hg (t, a) (fun hx => ht'.not_ge hx.1),
+      zero_mul]
+  have hend : F m = 0 := by
+    dsimp only [F]
+    rw [hg (t + h * m, a) (fun hx => (by linarith : 2 < t + h * m).not_ge hx.2),
+      zero_mul]
+  have he := (sum_range_succ' F m).symm.trans (sum_range_succ F m)
+  rw [h0, hend, add_zero, add_zero] at he
+  rw [gridSum, show gridSum g a m h ξ t = ∑ j ∈ range m, F j from rfl, ← he, mul_sum]
+  refine sum_congr rfl fun j _ => ?_
+  simp only [F, Nat.cast_add, Nat.cast_one]
+  rw [mul_left_comm, ← charAdd, show ξ + -(ξ * (j + 1 : ℝ)) = -(ξ * j) by ring,
+    show t + h * (j + 1 : ℝ) = t + h + h * j by ring]
+
+private noncomputable def partialGrid (g : ℝ × ℝ × ℝ → ℂ) (x : ℝ × ℝ × ℝ) :=
+  fderiv ℝ g x (1, 0)
+
+private theorem gridDeriv {g : ℝ × ℝ × ℝ → ℂ} (hg : ContDiff ℝ ∞ g)
+    (a : ℝ × ℝ) (m : ℕ) (h ξ t : ℝ) :
+    HasDerivAt (gridSum g a m h ξ) (gridSum (partialGrid g) a m h ξ t) t := by
+  refine HasDerivAt.fun_sum (A := fun j : ℕ => fun s : ℝ =>
+    g (s + h * j, a) * eChar (-(ξ * j))) (fun j _ => ?_)
+  have hj := HasDerivAt.prodMk ((hasDerivAt_id' t).add_const (h * j)) (hasDerivAt_const t a)
+  exact (((hg.differentiable (by simp) _).hasFDerivAt.comp_hasDerivAt t hj).mul_const _)
+
+-- Summation by parts on the translated grid. Its difference over h equals
+-- (e(ξ) - 1) times the sum. The mean value bound therefore gains 1/R per
+-- derivative, uniformly over the compact square of phase parameters.
+private theorem gridDecay (k : ℕ) (K : ℝ) (g : ℝ × ℝ × ℝ → ℂ) (hg : ContDiff ℝ ∞ g)
+    (hs : ∀ x : ℝ × ℝ × ℝ, x.1 ∉ Set.Icc (1 : ℝ) 2 → g x = 0) :
+    ∃ D : ℝ, 0 < D ∧ ∀ (a : ℝ × ℝ), |a.1| ≤ K → |a.2| ≤ K →
+      ∀ (m : ℕ) (h ξ R t : ℝ), 0 < h → 2 < h * m → 0 < R → R * h ≤ ‖eChar ξ - 1‖ →
+      0 ≤ t → t + k * h < 1 → ‖gridSum g a m h ξ t‖ ≤ D * m / R ^ k := by
+  induction k generalizing g with
+  | zero =>
+    have hK := isCompact_Icc (a := -K) (b := K)
+    have hbox := (isCompact_Icc (a := (1 : ℝ)) (b := 2)).prod (hK.prod hK)
+    obtain ⟨D, hD⟩ := hbox.exists_bound_of_continuousOn hg.continuous.continuousOn
+    refine ⟨max 1 D, lt_of_lt_of_le one_pos (le_max_left _ _), fun a ha hb m h ξ R t _ _ _ _ _ _ => ?_⟩
+    rw [pow_zero, div_one, mul_comm, gridSum]
+    refine (norm_sum_le _ _).trans ?_
+    refine (sum_le_card_nsmul _ _ (max 1 D) ?_).trans ?_
+    · intro j hj
+      rw [norm_mul, charNorm, mul_one]
+      by_cases hx : t + h * j ∈ Set.Icc (1 : ℝ) 2
+      · exact (hD (_, a) ⟨hx, abs_le.mp ha, abs_le.mp hb⟩).trans (le_max_right _ _)
+      · rw [hs _ hx, norm_zero]
+        exact le_trans zero_le_one (le_max_left _ _)
+    · simp [nsmul_eq_mul]
+  | succ k ih =>
+    have hd : ContDiff ℝ ∞ (partialGrid g) :=
+      (hg.fderiv_right (m := ∞) (by simp)).clm_apply contDiff_const
+    have hz : ∀ x : ℝ × ℝ × ℝ, x.1 ∉ Set.Icc (1 : ℝ) 2 → partialGrid g x = 0 := by
+      intro x hx
+      have he : g =ᶠ[nhds x] fun _ => (0 : ℂ) := by
+        filter_upwards [(continuous_fst.continuousAt (x := x))
+          (isClosed_Icc.isOpen_compl.mem_nhds hx)] with y hy using hs y hy
+      rw [partialGrid, he.fderiv_eq, fderiv_const_apply, zero_apply]
+    obtain ⟨D, hD, ih'⟩ := ih _ hd hz
+    refine ⟨D, hD, fun a ha hb m h ξ R t hh hm hR hξ ht hk => ?_⟩
+    push_cast at hk
+    have hkh : 0 ≤ (k : ℝ) * h := by positivity
+    have hbnd : ∀ s ∈ Set.Icc t (t + h), ‖deriv (gridSum g a m h ξ) s‖ ≤ D * m / R ^ k := by
+      intro s hs'
+      rw [(gridDeriv hg a m h ξ s).deriv]
+      exact ih' a ha hb m h ξ R s hh hm hR hξ (ht.trans hs'.1) (by linarith [hs'.2])
+    have hv := Convex.norm_image_sub_le_of_norm_deriv_le
+      (fun s _ => (gridDeriv hg a m h ξ s).differentiableAt) hbnd (convex_Icc _ _)
+      (Set.left_mem_Icc.mpr (by linarith)) (Set.right_mem_Icc.mpr (by linarith))
+    rw [gridShift g hs a m h ξ t ht (by nlinarith) hm, ← sub_one_mul, norm_mul,
+      add_sub_cancel_left, Real.norm_eq_abs, abs_of_pos hh] at hv
+    rw [pow_succ, ← div_div, le_div_iff₀ hR]
+    apply le_of_mul_le_mul_right _ hh
+    exact (le_of_eq (by ring : ‖gridSum g a m h ξ t‖ * R * h =
+      R * h * ‖gridSum g a m h ξ t‖)).trans ((mul_le_mul_of_nonneg_right hξ (norm_nonneg _)).trans hv)
+
+private noncomputable def chirp (Υ : SmoothWeight) (x : ℝ × ℝ × ℝ) : ℂ :=
+  (Υ x.1 : ℂ) * eChar (x.2.1 * x.1 ^ 2 + x.2.2 * x.1)
+
+private theorem chirpSmooth (Υ : SmoothWeight) : ContDiff ℝ ∞ (chirp Υ) := by
+  have h : ContDiff ℝ ∞ (fun x : ℝ × ℝ × ℝ => x.2.1 * x.1 ^ 2 + x.2.2 * x.1) :=
+    (contDiff_snd.fst.mul (contDiff_fst.pow 2)).add (contDiff_snd.snd.mul contDiff_fst)
+  exact (Complex.ofRealCLM.contDiff.comp (Υ.contDiff.comp contDiff_fst)).mul
+    (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp h)).cexp
+
+private theorem weightSupport (Υ : SmoothWeight) {x : ℝ} (hx : Υ x ≠ 0) : x ∈ Set.Icc (1 : ℝ) 2 :=
+  Υ.tsupport_subset (subset_tsupport _ hx)
+
+private theorem chirpSupport (Υ : SmoothWeight) (x : ℝ × ℝ × ℝ)
+    (hx : x.1 ∉ Set.Icc (1 : ℝ) 2) : chirp Υ x = 0 := by
+  have he : Υ x.1 = 0 := by_contra fun hn => hx (weightSupport Υ hn)
+  rw [chirp, he, Complex.ofReal_zero, zero_mul]
+
+private theorem weightSlope (Υ : SmoothWeight) :
+    ∃ L : ℝ, 0 ≤ L ∧ ∀ x : ℝ, ‖deriv Υ x‖ ≤ L := by
+  have hcont : Continuous (deriv Υ) := Υ.contDiff.continuous_deriv (by simp)
+  obtain ⟨L, hL⟩ := (isCompact_Icc (a := (1 : ℝ)) (b := 2)).exists_bound_of_continuousOn
+    hcont.continuousOn
+  refine ⟨max 0 L, le_max_left _ _, fun x => ?_⟩
+  by_cases hx : x ∈ Set.Icc (1 : ℝ) 2
+  · exact (hL x hx).trans (le_max_right _ _)
+  · have hnot : x ∉ tsupport Υ := fun hmem => hx (Υ.tsupport_subset hmem)
+    have hev : Υ =ᶠ[nhds x] (fun _ => (0 : ℝ)) := by
+      filter_upwards [(isClosed_tsupport Υ).isOpen_compl.mem_nhds hnot] with y hy
+      exact image_eq_zero_of_notMem_tsupport hy
+    have hderiv0 : deriv Υ x = 0 := by
+      rw [hev.deriv_eq, deriv_const]
+    rw [hderiv0, norm_zero]
+    exact le_max_left _ _
+
+private theorem gridCell (Υ : SmoothWeight) {L h : ℝ} (hh : 0 < h)
+    (hL : 0 ≤ L) (hder : ∀ x, ‖deriv Υ x‖ ≤ L) (j : ℕ) :
+    h * Υ (h * j) ≤ (∫ x in h * j..h * ↑(j+1), Υ x) + L * h ^ 2 := by
+  have hd := Υ.contDiff.differentiable (by simp)
+  have hi := Υ.contDiff.continuous.intervalIntegrable (μ := MeasureTheory.volume)
+    (h * j) (h * ↑(j+1))
+  have he : h * ↑(j+1) - h * j = h := by push_cast; ring
+  have hlo : h * j ≤ h * ↑(j+1) := by linarith
+  have hb : ∀ x ∈ Set.Icc (h * j) (h * ↑(j+1)), Υ (h * j) ≤ Υ x + L * h := by
+    intro x hx
+    have hv := Convex.norm_image_sub_le_of_norm_deriv_le (𝕜 := ℝ) (f := Υ)
+      (fun y _ => hd y) (fun y _ => hder y) convex_univ (Set.mem_univ x)
+      (Set.mem_univ (h * j))
+    rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonpos (sub_nonpos.mpr hx.1)] at hv
+    linarith [(le_abs_self _).trans hv, mul_le_mul_of_nonneg_left hx.2 hL, congrArg (fun z => L * z) he]
+  have hm := intervalIntegral.integral_mono_on hlo intervalIntegrable_const
+    (hi.add intervalIntegrable_const) hb
+  rw [intervalIntegral.integral_const, smul_eq_mul, intervalIntegral.integral_add hi
+    intervalIntegrable_const, intervalIntegral.integral_const, smul_eq_mul, he] at hm
+  linarith
+
+-- The main box constant must be independent of the chosen unit-mass weight.
+private theorem gridMass (Υ : SmoothWeight) :
+    ∃ H : ℝ, 0 < H ∧ ∀ h : ℝ, 0 < h → h ≤ H →
+      (∑ j ∈ range ⌈3 / h⌉₊, Υ (h * j)) ≤ 2 / h := by
+  obtain ⟨L, hL, hder⟩ := weightSlope Υ
+  refine ⟨1 / (4 * L + 1), by positivity, fun h hh hH => ?_⟩
+  let m := ⌈3 / h⌉₊
+  have h4 : h * (4 * L + 1) ≤ 1 := (le_div_iff₀ (by positivity)).mp hH
+  have hmh : m * h ≤ (4 : ℝ) := by
+    have hle : (m : ℝ) < 3 / h + 1 := Nat.ceil_lt_add_one (by positivity)
+    have hlt := (lt_div_iff₀ hh).mp (show (m : ℝ) - 1 < 3 / h by linarith)
+    nlinarith
+  have hint : (∑ j ∈ range m, ∫ x in h * j..h * ↑(j+1), Υ x) ≤ 1 := by
+    have hc := Υ.contDiff.continuous
+    rw [intervalIntegral.sum_integral_adjacent_intervals (a := fun i : ℕ => h * i)
+      (fun j _ => hc.intervalIntegrable _ _), Nat.cast_zero, mul_zero,
+      intervalIntegral.integral_of_le (by positivity)]
+    have hcs : HasCompactSupport Υ :=
+      HasCompactSupport.of_support_subset_isCompact isCompact_Icc
+        (fun x hx => Υ.tsupport_subset (subset_tsupport _ hx))
+    exact (MeasureTheory.setIntegral_le_integral (hc.integrable_of_hasCompactSupport hcs)
+      (Filter.Eventually.of_forall Υ.nonneg)).trans_eq Υ.integral_eq_one
+  have hs := sum_le_sum (s := range m) (fun j _ => gridCell Υ hh hL hder j)
+  rw [← mul_sum, sum_add_distrib, sum_const, card_range, nsmul_eq_mul] at hs
+  rw [le_div_iff₀ hh, mul_comm]
+  have h4' := mul_le_mul_of_nonneg_right hmh (show 0 ≤ L * h by positivity)
+  linarith
+
+private noncomputable def wave (Υ : SmoothWeight) (h ξ A : ℝ) (i : ℕ) : ℂ :=
+  (Υ (h * i) : ℂ) * eChar (-(ξ * i)) * eChar (A * (h * i) ^ 2)
+
+private theorem waveNorm (Υ : SmoothWeight) (h ξ A : ℝ) (i : ℕ) :
+    ‖wave Υ h ξ A i‖ = Υ (h * i) := by
+  rw [wave, norm_mul, norm_mul, charNorm, charNorm, mul_one, mul_one,
+    Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Υ.nonneg _)]
+
+private noncomputable def waveSum (Υ : SmoothWeight) (h l ξ η A B C : ℝ) : ℂ :=
+  ∑ j ∈ range ⌈3 / l⌉₊, ∑ i ∈ range ⌈3 / h⌉₊,
+    wave Υ h ξ A i * eChar (B * (l * j) * (h * i)) * wave Υ l η C j
+
+private theorem waveSwap (Υ : SmoothWeight) (h l ξ η A B C : ℝ) :
+    waveSum Υ h l ξ η A B C = waveSum Υ l h η ξ C B A := by
+  rw [waveSum, waveSum, sum_comm]
+  refine sum_congr rfl fun i _ => sum_congr rfl fun j _ => ?_
+  rw [show B * (l * j) * (h * i) = B * (h * i) * (l * j) by ring]
+  ring
+
+-- Separate the variables, keeping the mixed term in the linear coefficient
+-- of the inner sum. Interchanging the grid axes gives decay in either variable.
+private theorem waveEstimate (Υ : SmoothWeight) (K : ℝ) (k : ℕ) :
+    ∃ D H : ℝ, 0 < D ∧ 0 < H ∧ ∀ h l ξ η A B C R : ℝ,
+    0 < h → h ≤ H → 0 < l → l ≤ H → |A| ≤ K → |B| ≤ 2 * K → 0 < R →
+    ‖waveSum Υ h l ξ η A B C‖ ≤ 4 / (h * l) ∧
+    (R * h ≤ ‖eChar ξ - 1‖ → ‖waveSum Υ h l ξ η A B C‖ ≤ 4 / (h * l) * (D / R ^ k)) := by
+  obtain ⟨D, hD, hdecay⟩ := gridDecay k (6 * |K|) _ (chirpSmooth Υ) (chirpSupport Υ)
+  obtain ⟨H, hH, hmass⟩ := gridMass Υ
+  refine ⟨2 * D, min H (1 / (k + 1 : ℝ)), by positivity, by positivity,
+    fun h l ξ η A B C R hh hH' hl hl' hA hB hR => ?_⟩
+  rw [le_min_iff] at hH' hl'
+  have hb : ∀ (E : ℝ), 0 ≤ E →
+      (∀ j ∈ range ⌈3 / l⌉₊,
+        ‖gridSum (chirp Υ) (A, B * (l * j)) ⌈3 / h⌉₊ h ξ 0‖ ≤ E) →
+      ‖waveSum Υ h l ξ η A B C‖ ≤ E * (2 / l) := by
+    intro E hE hinner
+    rw [waveSum]
+    refine (norm_sum_le _ _).trans (le_trans ?_
+      (mul_le_mul_of_nonneg_left (hmass l hl hl'.1) hE))
+    rw [mul_sum]
+    refine sum_le_sum fun j hj => ?_
+    have hj' := hinner j hj
+    simp only [gridSum, chirp, zero_add, charAdd] at hj'
+    rw [← sum_mul, norm_mul, waveNorm]
+    refine mul_le_mul_of_nonneg_right (le_trans (le_of_eq ?_) hj') (Υ.nonneg _)
+    congr 1
+    refine sum_congr rfl fun i _ => ?_
+    rw [wave]
+    ring
+  constructor
+  · refine (hb (2 / h) (by positivity) ?_).trans_eq (by ring)
+    intro j _
+    rw [gridSum]
+    refine (norm_sum_le _ _).trans (le_trans ?_ (hmass h hh hH'.1))
+    refine sum_le_sum fun i _ => ?_
+    rw [chirp, norm_mul, norm_mul, charNorm, charNorm, mul_one, mul_one, zero_add,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (Υ.nonneg _)]
+  · intro hξ
+    refine (hb (D * (4 / h) / R ^ k) (by positivity) ?_).trans_eq (by ring)
+    intro j hj
+    have hj' := (lt_div_iff₀ hl).mp (Nat.lt_ceil.mp (mem_range.mp hj))
+    have hm := (div_le_iff₀ hh).mp (Nat.le_ceil (3 / h))
+    have hk := (le_div_iff₀ (by positivity)).mp hH'.2
+    have hmk : (⌈3 / h⌉₊ : ℝ) ≤ 4 / h := by
+      have hlt := Nat.ceil_lt_add_one (a := 3 / h) (by positivity)
+      apply le_div_iff₀ hh |>.mpr
+      have := (lt_div_iff₀ hh).mp (sub_lt_iff_lt_add.mpr hlt)
+      nlinarith [Nat.cast_nonneg (α := ℝ) k]
+    refine (hdecay (A, B * (l * j)) (by dsimp; linarith [le_abs_self K, abs_nonneg K]) ?_
+      _ h ξ R 0 hh (by linarith) hR hξ le_rfl (by nlinarith)).trans ?_
+    · dsimp only
+      rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ l * (j : ℝ))]
+      nlinarith [le_abs_self K, abs_nonneg B]
+    · exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hmk hD.le) (by positivity)
+
+private theorem gridIndex (Υ : SmoothWeight) {h : ℝ} (hh : 0 < h) {i : ℤ}
+    (hi : Υ (h * i) ≠ 0) : ∃ j ∈ range ⌈3 / h⌉₊, (j : ℤ) = i := by
+  obtain ⟨hl, hu⟩ := weightSupport Υ hi
+  have hi0 : (0 : ℝ) ≤ i := by nlinarith
+  have he := Int.toNat_of_nonneg (show (0 : ℤ) ≤ i by exact_mod_cast hi0)
+  refine ⟨i.toNat, mem_range.mpr (Nat.lt_ceil.mpr ((lt_div_iff₀ hh).mpr ?_)), he⟩
+  rw [← Int.cast_natCast, he]
+  linarith
+
+private theorem gridExpand (Υ : SmoothWeight) {h l : ℝ} (hh : 0 < h) (hl : 0 < l)
+    (F : ℤ × ℤ → ℂ) (G : ℕ → ℕ → ℂ)
+    (hs : ∀ z, F z ≠ 0 → Υ (h * z.1) ≠ 0 ∧ Υ (l * z.2) ≠ 0)
+    (he : ∀ i j : ℕ, F (↑i, ↑j) = G i j) :
+    (∑ᶠ z, F z) = ∑ j ∈ range ⌈3 / l⌉₊, ∑ i ∈ range ⌈3 / h⌉₊, G i j := by
+  let s := range ⌈3 / l⌉₊ ×ˢ range ⌈3 / h⌉₊
+  let e := fun z : ℕ × ℕ => ((z.2 : ℤ), (z.1 : ℤ))
+  have hi : Function.Injective e := by
+    intro x y hxy
+    simp only [e, Prod.mk.injEq, Nat.cast_inj] at hxy
+    exact Prod.ext hxy.2 hxy.1
+  have hsub : Function.support F ⊆ (↑(s.image e) : Set (ℤ × ℤ)) := by
+    intro z hz
+    obtain ⟨hz₁, hz₂⟩ := hs z hz
+    obtain ⟨i, hi, hei⟩ := gridIndex Υ hh hz₁
+    obtain ⟨j, hj, hej⟩ := gridIndex Υ hl hz₂
+    exact mem_image.mpr ⟨(j, i), mem_product.mpr ⟨hj, hi⟩, Prod.ext hei hej⟩
+  rw [finsum_eq_sum_of_support_subset _ hsub, sum_image hi.injOn, sum_product]
+  exact sum_congr rfl fun j _ => sum_congr rfl fun i _ => he i j
+
+private theorem gridPhase (f : BinaryQuadForm) (Υ : SmoothWeight) {X : ℝ} (hX : 0 < X)
+    (u : ℕ) (β ξ η : ℝ) (d : ℤ) (i j : ℕ) :
+    ((Υ ((d : ℝ) * u * i / X) * Υ ((u : ℝ) * j / X) : ℝ) : ℂ) *
+        eChar (-(ξ * i) - η * j) * eChar (β * (u : ℝ) ^ 2 * (f.eval (d * i) j : ℝ)) =
+      wave Υ (d * (u : ℝ) / X) ξ (β * X ^ 2 * f.A) i *
+        eChar (2 * (β * X ^ 2 * f.B) * (u / X * j) * (d * (u : ℝ) / X * i)) *
+        wave Υ (u / X) η (β * X ^ 2 * f.C) j := by
+  have hp : β * (u : ℝ) ^ 2 * (f.eval (d * i) j : ℝ) =
+      β * X ^ 2 * f.A * (d * (u : ℝ) / X * i) ^ 2 +
+      2 * (β * X ^ 2 * f.B) * (u / X * j) * (d * (u : ℝ) / X * i) +
+      β * X ^ 2 * f.C * (u / X * j) ^ 2 := by
+    rw [BinaryQuadForm.eval]
+    push_cast
+    field_simp
+  rw [hp, sub_eq_add_neg, charAdd, charAdd, charAdd, Complex.ofReal_mul,
+    ← div_mul_eq_mul_div, ← div_mul_eq_mul_div, wave, wave]
+  ring_nf
+
+private theorem lambdaGrid (f : BinaryQuadForm) (Υ : SmoothWeight) {X : ℝ} (hX : 0 < X)
+    (β : ℝ) (q u : ℕ) (hu : 1 ≤ u) (n m : ℤ) :
+    ∃ h : ℝ, u / X ≤ h ∧ h ≤ 2 * u / X ∧
+      lambdaEff f Υ X β q u n m =
+        waveSum Υ h (u / X) (n / (q0Val q u : ℝ)) (m / (q0Val q u : ℝ))
+          (β * X ^ 2 * f.A) (2 * (β * X ^ 2 * f.B)) (β * X ^ 2 * f.C) := by
+  have hu' : (0 : ℝ) < u := by exact_mod_cast hu
+  have hle : u / X ≤ 2 * (u : ℝ) / X := div_le_div_of_nonneg_right (by linarith) hX.le
+  rw [lambdaEff]
+  split
+  · refine ⟨_, hle, le_rfl, ?_⟩
+    rw [lambdaFOdd, waveSum]
+    refine gridExpand Υ (by positivity) (by positivity) _ _ ?_ ?_
+    · intro z hz
+      rw [div_mul_eq_mul_div, div_mul_eq_mul_div]
+      constructor <;> intro he <;> simp [he] at hz
+    · intro i j
+      simpa only [Int.cast_natCast, Int.cast_ofNat] using
+        gridPhase f Υ hX u β (n / (q0Val q u : ℝ)) (m / (q0Val q u : ℝ)) 2 i j
+  · refine ⟨_, le_rfl, hle, ?_⟩
+    rw [lambdaF, waveSum]
+    refine gridExpand Υ (by positivity) (by positivity) _ _ ?_ ?_
+    · intro z hz
+      rw [div_mul_eq_mul_div, div_mul_eq_mul_div]
+      constructor <;> intro he <;> simp [he] at hz
+    · intro i j
+      simpa only [Int.cast_natCast, Int.cast_one, one_mul] using
+        gridPhase f Υ hX u β (n / (q0Val q u : ℝ)) (m / (q0Val q u : ℝ)) 1 i j
+
+private theorem scaleU (P : CircleParams) {N : ℝ} (hN : 1 ≤ N) :
+    1 ≤ P.U N ∧ P.U N ≤ N ^ ((delta - 1) / 200000) ∧ P.U N ≤ N ^ (1 / 100000 : ℝ) := by
+  have h0 : 0 < N := by linarith
+  have he : P.U N = N ^ ((delta - P.Θ₁) * P.η₀ ^ 2 / 200000) := by
+    rw [CircleParams.U, CircleParams.Q₀, paramT, ← Real.rpow_mul h0.le, ← Real.rpow_mul h0.le]
+    congr 1
+    ring
+  have hd := P.Θ₁_lt_delta
+  have h1 := P.one_lt_Θ₁
+  have ht : P.η₀ ^ 2 ≤ 1 := by nlinarith [P.η₀_pos, P.η₀_lt_one]
+  rw [he]
+  have hle : (delta - P.Θ₁) * P.η₀ ^ 2 / 200000 ≤ (delta - 1) / 200000 := by nlinarith
+  exact ⟨Real.one_le_rpow hN (by have := sub_pos.mpr hd; positivity),
+    Real.rpow_le_rpow_of_exponent_le hN hle, Real.rpow_le_rpow_of_exponent_le hN
+      (by linarith [delta_lt_two])⟩
+
+private theorem rpowSmall {N e : ℝ} (hN : 1 ≤ N) (he : e ≤ 1) : N ^ e ≤ N :=
+  (Real.rpow_le_rpow_of_exponent_le hN he).trans_eq (Real.rpow_one _)
+
+private theorem boundsT (P : CircleParams) {N : ℝ} (hN : 1 ≤ N) :
+    1 ≤ P.T₁ N ∧ 1 ≤ P.T₂ N ∧ P.T₁ N ≤ N ∧ P.T₂ N ≤ N := by
+  have hc := P.C_pos
+  have ht : 1 ≤ paramT N := Real.one_le_rpow hN (by norm_num)
+  have h1 : 1 ≤ P.T₁ N := Real.one_le_rpow ht (by positivity)
+  have h2 : 1 ≤ P.T₂ N := Real.one_le_rpow h1 hc.le
+  have hle : P.T₁ N * P.T₂ N ≤ N := by
+    rw [P.T₁_mul_T₂ (by linarith)]
+    exact rpowSmall hN (by norm_num)
+  exact ⟨h1, h2, by nlinarith, by nlinarith⟩
+
+private theorem entryBound (M : Matrix (Fin 4) (Fin 4) ℤ) (i j : Fin 4) :
+    |(M i j : ℝ)| ≤ frobNormInt M := by
+  have hsq : ((M i j : ℝ) ^ 2) ≤ frobNormSq (M.map (Int.cast : ℤ → ℝ)) := by
+    have hinner : (M i j : ℝ) ^ 2 ≤ ∑ k : Fin 4, (M i k : ℝ) ^ 2 :=
+      Finset.single_le_sum (f := fun k : Fin 4 => (M i k : ℝ) ^ 2)
+        (fun k _ => sq_nonneg _) (Finset.mem_univ j)
+    have houter : (∑ k : Fin 4, (M i k : ℝ) ^ 2) ≤
+        ∑ r : Fin 4, ∑ k : Fin 4, (M r k : ℝ) ^ 2 :=
+      Finset.single_le_sum (f := fun r : Fin 4 => ∑ k : Fin 4, (M r k : ℝ) ^ 2)
+        (fun r _ => Finset.sum_nonneg fun k _ => sq_nonneg _) (Finset.mem_univ i)
+    simpa [frobNormSq] using hinner.trans houter
+  calc |(M i j : ℝ)| = Real.sqrt ((M i j : ℝ) ^ 2) := (Real.sqrt_sq_eq_abs _).symm
+    _ ≤ Real.sqrt (frobNormSq (M.map (Int.cast : ℤ → ℝ))) := Real.sqrt_le_sqrt hsq
+    _ = frobNormInt M := rfl
+
+private theorem vectorBound (g : Gamma) (v : Fin 4 → ℤ) {B V : ℝ}
+    (hB : frobNormInt g.val.val ≤ B) (hv : ∀ i, |(v i : ℝ)| ≤ V) (i : Fin 4) :
+    |(vGamma v g i : ℝ)| ≤ 4 * (B * V) := by
+  have h0 : 0 ≤ B := (frobNorm_nonneg _).trans hB
+  rw [vGamma, Matrix.mulVec, dotProduct, Int.cast_sum]
+  refine (abs_sum_le_sum_abs _ _).trans ?_
+  refine (sum_le_card_nsmul _ _ (B * V) ?_).trans_eq (by simp [nsmul_eq_mul])
+  intro j _
+  rw [Int.cast_mul, abs_mul]
+  exact mul_le_mul ((entryBound _ _ _).trans hB) (hv _) (abs_nonneg _) h0
+
+private theorem formSize (v : Fin 4 → ℤ) (P : CircleParams) :
+    ∃ K : ℝ, 0 < K ∧ ∀ N : ℕ, 1 ≤ N → ∀ p ∈ familyPairs v P N,
+      let F := tag v p
+      |(F.shift : ℝ)| ≤ K * paramT N ∧ |(F.form.A : ℝ)| ≤ K * paramT N ∧
+      |(F.form.B : ℝ)| ≤ K * paramT N ∧ |(F.form.C : ℝ)| ≤ K * paramT N := by
+  let V := ∑ i, |(v i : ℝ)|
+  have hv : ∀ i, |(v i : ℝ)| ≤ V :=
+    fun i => single_le_sum (f := fun j => |(v j : ℝ)|) (fun _ _ => abs_nonneg _) (mem_univ i)
+  have hV : 0 ≤ V := (abs_nonneg _).trans (hv 0)
+  refine ⟨256 * V + 1, by positivity, fun N hN p hp => ?_⟩
+  have ht : 1 ≤ paramT N := Real.one_le_rpow (by exact_mod_cast hN) (by norm_num)
+  have ho := mem_familyPairs.mp hp
+  let γ := p.1 * p.2
+  have hv' (i : Fin 4) : |(vGamma v γ i : ℝ)| ≤ 64 * V * paramT N := by
+    have hb := vectorBound p.1 (vGamma v p.2) ho.2.1.2.le
+      (vectorBound p.2 v ho.2.2.1.2.le hv) i
+    rw [vGamma, vGamma, Matrix.mulVec_mulVec] at hb
+    refine hb.trans_eq ?_
+    rw [← P.T₁_mul_T₂ (Nat.cast_nonneg N), CircleParams.T₂]
+    ring
+  have h0 := abs_le.mp (hv' 0)
+  have h1 := abs_le.mp (hv' 1)
+  have h2 := abs_le.mp (hv' 2)
+  have h3 := abs_le.mp (hv' 3)
+  have hb : |(BGamma v γ : ℝ)| ≤ 64 * V * paramT N * 2 + 1 := by
+    have h : (2 : ℤ) * BGamma v γ ≤ vGamma v γ 0 + vGamma v γ 1 - vGamma v γ 2 + vGamma v γ 3 ∧
+        vGamma v γ 0 + vGamma v γ 1 - vGamma v γ 2 + vGamma v γ 3 ≤ 2 * BGamma v γ + 1 := by
+      simp only [BGamma, aGamma, bGamma, cGamma, dGamma]
+      omega
+    have hr : (2 : ℝ) * BGamma v γ ≤ (vGamma v γ 0 : ℝ) + vGamma v γ 1 - vGamma v γ 2 + vGamma v γ 3 ∧
+        (vGamma v γ 0 : ℝ) + vGamma v γ 1 - vGamma v γ 2 + vGamma v γ 3 ≤ 2 * (BGamma v γ : ℝ) + 1 := by
+      exact_mod_cast h
+    rw [abs_le]
+    constructor <;> linarith
+  dsimp only [tag, ShiftedQuadForm.ofGamma, BinaryQuadForm.ofGamma, AGamma, CGamma,
+    aGamma, bGamma, dGamma]
+  simp only [Int.cast_add, abs_le]
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> linarith [abs_le.mp hb]
+
+-- A coordinate box suffices for the rapidly decreasing error.
+private theorem roughCount (v : Fin 4 → ℤ) (P : CircleParams) {N : ℕ} (hN : 5 ≤ N) :
+    ((familyPairs v P N).card : ℝ) ≤ (N : ℝ) ^ 64 := by
+  classical
+  let I := Finset.Icc (-2 * (N : ℤ)) (2 * (N : ℤ))
+  have hI : I.card ≤ N ^ 2 := by
+    dsimp only [I]
+    rw [Int.card_Icc]
+    have h : 4 * N + 1 ≤ N ^ 2 := by nlinarith
+    omega
+  have ht := boundsT P (show 1 ≤ (N : ℝ) by exact_mod_cast (show 1 ≤ N by omega))
+  have hm (g : Gamma) (hg : frobNormInt g.val.val ≤ 2 * N) (i j : Fin 4) :
+      g.val.val i j ∈ I := by
+    have hr := abs_le.mp ((entryBound _ i j).trans hg)
+    dsimp only [I]
+    rw [mem_Icc]
+    exact_mod_cast hr
+  let E := Fin 4 → Fin 4 → ↥I
+  let e : ↥(familyPairs v P N) → E × E := fun p =>
+    (fun i j => ⟨p.val.1.val.val i j, hm _ ((mem_familyPairs.mp p.property).2.1.2.le.trans
+      (mul_le_mul_of_nonneg_left ht.2.2.1 (by norm_num))) i j⟩,
+     fun i j => ⟨p.val.2.val.val i j, hm _ ((mem_familyPairs.mp p.property).2.2.1.2.le.trans
+      (mul_le_mul_of_nonneg_left ht.2.2.2 (by norm_num))) i j⟩)
+  have hi : Function.Injective e := by
+    intro p r h
+    apply Subtype.ext
+    apply Prod.ext
+    · exact Subtype.ext (Units.ext (Matrix.ext fun i j => congrArg
+        (fun z : E × E => (z.1 i j).val) h))
+    · exact Subtype.ext (Units.ext (Matrix.ext fun i j => congrArg
+        (fun z : E × E => (z.2 i j).val) h))
+  have h := Fintype.card_le_of_injective e hi
+  simp only [E, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, Fintype.card_coe] at h
+  have hr : (familyPairs v P N).card ≤ N ^ 64 :=
+    h.trans (le_trans (b := ((N ^ 2) ^ 4) ^ 4 * ((N ^ 2) ^ 4) ^ 4) (by gcongr) (by ring_nf; exact le_rfl))
+  exact_mod_cast hr
+
+private theorem denomBounds {N Q : ℝ} (hN : 1 ≤ N) (hQ : paramX N ≤ Q)
+    {q : ℕ} (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊) :
+    1 ≤ q ∧ Q ≤ q ∧ (q : ℝ) < 2 * Q := by
+  have h1 : 1 ≤ paramX N := Real.one_le_rpow hN (by norm_num)
+  have hl := (Nat.le_ceil Q).trans (Nat.cast_le.mpr (mem_Ico.mp hq).1)
+  exact ⟨by exact_mod_cast (h1.trans (hQ.trans hl)), hl, Nat.lt_ceil.mp (mem_Ico.mp hq).2⟩
+
+private theorem threshold {e D H : ℝ} (hH : 0 < H)
+    (P : CircleParams) (k : ℕ) (hk : 161 ≤ e * k) :
+    ∃ N₀ : ℕ, 5 ≤ N₀ ∧ ∀ N : ℕ, N₀ ≤ N →
+      2 * P.U N / paramX N ≤ H ∧ D / ((N : ℝ) ^ e) ^ k ≤ 1 / (N : ℝ) ^ 160 := by
+  have ht := (tendsto_rpow_atTop (show (0 : ℝ) < 1 / 4 by norm_num)).comp
+    (tendsto_natCast_atTop_atTop (R := ℝ))
+  obtain ⟨N₀, h₀⟩ := Filter.eventually_atTop.1 (ht.eventually (Filter.eventually_ge_atTop (2 / H)))
+  refine ⟨max 5 (max N₀ ⌈D⌉₊), le_max_left _ _, fun N hn => ?_⟩
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast (show 1 ≤ N by omega)
+  have h0 : (0 : ℝ) < N := by linarith
+  constructor
+  · have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+    have ht' : 2 / H ≤ (N : ℝ) ^ (1 / 4 : ℝ) := h₀ N (by omega)
+    rw [div_le_iff₀ hX]
+    calc
+      _ ≤ ((N : ℝ) ^ (1 / 4 : ℝ) * H) * (N : ℝ) ^ (1 / 100000 : ℝ) :=
+        mul_le_mul ((div_le_iff₀ hH).mp ht') (scaleU P hN).2.2
+          (by linarith [(scaleU P hN).1]) (by positivity)
+      _ ≤ _ := by
+        rw [mul_comm _ H, mul_assoc, ← Real.rpow_add h0]
+        exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hN (by norm_num)) hH.le
+  · rw [← Real.rpow_mul_natCast h0.le, div_le_div_iff₀ (by positivity) (by positivity), one_mul]
+    have hd : D ≤ (N : ℝ) := (Nat.le_ceil D).trans (Nat.cast_le.mpr (by omega))
+    refine (mul_le_mul_of_nonneg_right hd (by positivity : 0 ≤ (N : ℝ) ^ 160)).trans ?_
+    rw [← pow_succ', ← Real.rpow_natCast]
+    exact Real.rpow_le_rpow_of_exponent_le hN (by norm_num; exact hk)
+
+private theorem farFreq {N Q e : ℝ} (P : CircleParams) (hN : 1 ≤ N)
+    (hQ : paramX N ≤ Q) {q u : ℕ} (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊)
+    (hu : u ∈ Ico 1 ⌈P.U N⌉₊) {n : ℤ} (hn : n ∈ symRes (q0Val q u))
+    (hout : n ∉ symBox (boxCutoff e P N Q)) {h : ℝ} (hh : h ≤ 2 * u / paramX N) :
+    N ^ e * h ≤ ‖eChar (n / (q0Val q u : ℝ)) - 1‖ := by
+  obtain ⟨h1, _, h2⟩ := denomBounds hN hQ hq
+  have hq0 : (0 : ℝ) < q0Val q u := by exact_mod_cast q0Val_pos h1
+  have h0 : 0 < N := by linarith
+  have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hq' : (q0Val q u : ℝ) ≤ 2 * Q :=
+    (Nat.cast_le.mpr (Nat.div_le_self q _)).trans h2.le
+  have hu' := Nat.lt_ceil.mp (mem_Ico.mp hu).2
+  have hn' : N ^ e * P.U N * Q / paramX N ≤ |(n : ℝ)| := by
+    refine (Nat.le_ceil _).trans ?_
+    rw [mem_symBox_iff, ← abs_lt] at hout
+    exact_mod_cast (le_of_not_gt hout)
+  refine le_trans ?_ (charLower (ξ := n / (q0Val q u : ℝ)) ?_)
+  · rw [abs_div, abs_of_pos hq0, ← mul_div_assoc, le_div_iff₀ hq0]
+    refine le_trans (b := N ^ e * (2 * P.U N / paramX N) * (2 * Q)) ?_ ?_
+    · have hU := (scaleU P hN).1
+      have hp : 0 < P.U N := by linarith
+      exact mul_le_mul (mul_le_mul_of_nonneg_left
+        (hh.trans (div_le_div_of_nonneg_right (by linarith) hX.le)) (by positivity)) hq'
+          hq0.le (by positivity)
+    · convert mul_le_mul_of_nonneg_left hn' (show (0 : ℝ) ≤ 4 by norm_num) using 1
+      ring
+  · rw [abs_div, abs_of_pos hq0, div_le_iff₀ hq0]
+    linarith [abs_le_half_of_mem_symRes hn]
+
+private theorem betaCoeff {N Q β K : ℝ} (hN : 1 ≤ N) (hQ : paramX N ≤ Q)
+    {q : ℕ} (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊)
+    (hb : |β| < 1 / (q * paramM N)) {A : ℤ} (hA : |(A : ℝ)| ≤ K * paramT N) :
+    |β * paramX N ^ 2 * (A : ℝ)| ≤ K := by
+  have h0 : 0 < N := by linarith
+  have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hT : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have hq' := hQ.trans (denomBounds hN hQ hq).2.1
+  have hle : |β| ≤ 1 / (paramX N * paramM N) := hb.le.trans
+    (one_div_le_one_div_of_le (by rw [paramM]; positivity)
+      (mul_le_mul_of_nonneg_right hq' (by rw [paramM]; positivity)))
+  rw [abs_mul, abs_mul, abs_of_pos (sq_pos_of_pos hX)]
+  refine (mul_le_mul (mul_le_mul_of_nonneg_right hle (sq_nonneg _)) hA (abs_nonneg _)
+    (by rw [paramM]; positivity)).trans_eq ?_
+  rw [paramM]
+  field_simp
+
+private def LambdaBound (v : Fin 4 → ℤ) (Υ : SmoothWeight) (P : CircleParams)
+    (N Q : ℝ) (L : ℕ) : Prop :=
+  ∀ u ∈ Ico 1 ⌈P.U N⌉₊, ∀ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, ∀ p ∈ familyPairs v P N,
+    ∀ n ∈ symRes (q0Val q u), ∀ m ∈ symRes (q0Val q u), ∀ β : ℝ, |β| < 1 / (q * paramM N) →
+      let Z := ‖lambdaEff (tag v p).form Υ (paramX N) β q u n m‖
+      let B := 4 * paramX N ^ 2 / (u : ℝ) ^ 2
+      Z ≤ B ∧ (¬ (n ∈ symBox L ∧ m ∈ symBox L) → Z ≤ B * (1 / N ^ 160))
+
+-- The weight-dependent constant is absorbed by one power of N. The
+-- remaining 160 powers cover the N^128 ordered pairs of family elements,
+-- four residue indices, the two outer sums, and all scale factors.
+private theorem lambdaControl (v : Fin 4 → ℤ) (Υ : SmoothWeight) (P : CircleParams)
+    (e : ℝ) (he : 0 < e) : ∃ N₀ : ℕ, 5 ≤ N₀ ∧ ∀ N : ℕ, N₀ ≤ N →
+      ∀ Q : ℝ, paramX N ≤ Q → LambdaBound v Υ P N Q (boxCutoff e P N Q) := by
+  obtain ⟨K, _, hK⟩ := formSize v P
+  let k := ⌈161 / e⌉₊
+  have hk : 161 ≤ e * k := by
+    rw [mul_comm]
+    exact (div_le_iff₀ he).mp (Nat.le_ceil _)
+  obtain ⟨D, H, hD, hH, hw⟩ := waveEstimate Υ K k
+  obtain ⟨N₀, h₀, hth⟩ := threshold (D := D) hH P k hk
+  refine ⟨N₀, h₀, fun N hn Q hQ u hu q hq p hp n hn' m hm β hb => ?_⟩
+  have h1 : 1 ≤ N := by omega
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast h1
+  have h0 : (0 : ℝ) < N := by linarith
+  have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hu' := (mem_Ico.mp hu).1
+  have hu0 : (0 : ℝ) < u := by exact_mod_cast hu'
+  obtain ⟨h, hl, hr, heq⟩ := lambdaGrid (tag v p).form Υ hX β q u hu' n m
+  have hl0 : 0 < u / paramX N := by positivity
+  have hh := hl0.trans_le hl
+  have huH := (div_le_div_of_nonneg_right
+    (mul_le_mul_of_nonneg_left (Nat.lt_ceil.mp (mem_Ico.mp hu).2).le (by norm_num : (0 : ℝ) ≤ 2))
+    hX.le).trans (hth N hn).1
+  have hmesh := hr.trans huH
+  obtain ⟨_, hA, hB, hC⟩ := hK N h1 p hp
+  have hA' := betaCoeff hN hQ hq hb hA
+  have hC' := betaCoeff hN hQ hq hb hC
+  have hB' := mul_le_mul_of_nonneg_left (betaCoeff hN hQ hq hb hB) (by norm_num : (0 : ℝ) ≤ 2)
+  rw [← abs_of_pos (by norm_num : (0 : ℝ) < 2)] at hB'
+  rw [← abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)] at hB'
+  have hfac : 4 / (h * (u / paramX N)) ≤ 4 * paramX N ^ 2 / (u : ℝ) ^ 2 := by
+    refine (div_le_div_of_nonneg_left (by norm_num) (mul_pos hl0 hl0)
+      (mul_le_mul_of_nonneg_right hl hl0.le)).trans_eq ?_
+    field_simp
+  have hR : 0 < (N : ℝ) ^ e := by positivity
+  dsimp only
+  rw [heq]
+  refine ⟨(hw _ _ _ _ _ _ _ _ hh hmesh hl0 (hl.trans hmesh) hA' hB' hR).1.trans hfac, fun hout => ?_⟩
+  refine le_trans ?_ (mul_le_mul hfac (hth N hn).2 (by positivity) (by positivity))
+  by_cases hnn : n ∈ symBox (boxCutoff e P N Q)
+  · rw [waveSwap, mul_comm h]
+    exact (hw _ _ _ _ _ _ _ _ hl0 (hl.trans hmesh) hh hmesh hC' hB' hR).2
+      (farFreq P hN hQ hq hu hm (fun h => hout ⟨hnn, h⟩) (hl.trans hr))
+  · exact (hw _ _ _ _ _ _ _ _ hh hmesh hl0 (hl.trans hmesh) hA' hB' hR).2
+      (farFreq P hN hQ hq hu hn' hnn hr)
+
+private theorem sfSmall (f : BinaryQuadForm) {d : ℕ} (hd : 1 ≤ d) (r n m : ℤ) :
+    ‖Sf f d r n m‖ ≤ 1 := by
+  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
+  rw [Sf, norm_mul, norm_div, norm_one, norm_pow, Complex.norm_natCast]
+  refine (mul_le_mul_of_nonneg_left (norm_sum_le _ _) (by positivity)).trans ?_
+  refine le_trans (mul_le_mul_of_nonneg_left
+    (sum_le_sum (fun i _ => norm_sum_le _ _)) (by positivity)) ?_
+  simp only [eqChar, charNorm, sum_const, card_range, nsmul_eq_mul]
+  field_simp
+  exact le_rfl
+
+private theorem sfEffSmall (f : BinaryQuadForm) {q u : ℕ} (hq : 1 ≤ q) (r n m : ℤ) :
+    ‖SfEff f q u r n m‖ ≤ 1 := by
+  have hs := sfSmall f (q0Val_pos (u := u) hq)
+  simp only [SfEff]
+  split
+  · apply hs
+  split
+  · apply hs
+  rw [norm_mul, norm_div, norm_one, Complex.norm_ofNat]
+  refine (mul_le_mul_of_nonneg_left (norm_add_le _ _) (by positivity)).trans ?_
+  exact (mul_le_mul_of_nonneg_left (add_le_add (hs _ _ _) (hs _ _ _)) (by positivity)).trans
+    (by norm_num)
+
+private theorem sEffSmall {q u : ℕ} (hq : 1 ≤ q) (hu : 1 ≤ u)
+    (F G : ShiftedQuadForm) (n m n' m' : ℤ) :
+    ‖SsumEff q u F G n m n' m'‖ ≤ q := by
+  rw [SsumEff_eq_sum_SfEff _ _ hq hu]
+  refine (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ (1 : ℝ) ?_).trans ?_)
+  · intro r _
+    rw [norm_mul, norm_mul, Complex.norm_conj, eqChar, charNorm, mul_one]
+    exact (mul_le_mul (sfEffSmall _ hq _ _ _) (sfEffSmall _ hq _ _ _)
+      (norm_nonneg _) zero_le_one).trans_eq (one_mul _)
+  · rw [nsmul_eq_mul, mul_one]
+    exact Nat.cast_le.mpr ((card_filter_le _ _).trans (card_range q).le)
+
+private theorem archBound {v : Fin 4 → ℤ} {Υ : SmoothWeight} {P : CircleParams} {N Q : ℝ}
+    {L : ℕ} (hb : LambdaBound v Υ P N Q L) (hN : 1 ≤ N) (hQ : paramX N ≤ Q)
+    {u q : ℕ} (hu : u ∈ Ico 1 ⌈P.U N⌉₊) (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊)
+    {p p' : Gamma × Gamma} (hp : p ∈ familyPairs v P N) (hp' : p' ∈ familyPairs v P N)
+    {n m n' m' : ℤ} (hn : n ∈ symRes (q0Val q u)) (hm : m ∈ symRes (q0Val q u))
+    (hn' : n' ∈ symRes (q0Val q u)) (hm' : m' ∈ symRes (q0Val q u))
+    {E : ℝ} (hE : E = 1 ∨ (¬ ((n ∈ symBox L ∧ m ∈ symBox L) ∧
+      (n' ∈ symBox L ∧ m' ∈ symBox L))) ∧ E = 1 / N ^ 160) :
+    ‖archIntegral Υ N q u (tag v p) (tag v p') n m n' m'‖ ≤
+      32 * (paramX N ^ 3 / (Q * paramT N)) * (1 / (u : ℝ) ^ 4) * E := by
+  have h0 : 0 < N := by linarith
+  have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hT : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have hM : 0 < paramM N := mul_pos hX hT
+  have hQ0 := hX.trans_le hQ
+  have hqQ := (denomBounds hN hQ hq).2.1
+  have hq0 := hQ0.trans_le hqQ
+  have hu0 : (0 : ℝ) < u := by exact_mod_cast (mem_Ico.mp hu).1
+  have hE0 : 0 ≤ E := by rcases hE with rfl | ⟨_, rfl⟩ <;> positivity
+  let B := 4 * paramX N ^ 2 / (u : ℝ) ^ 2
+  let r := 1 / (q * paramM N)
+  have hr : 0 < r := by dsimp [r]; positivity
+  have hv : MeasureTheory.volume {β : ℝ | |β| < r} = ENNReal.ofReal (2 * r) := by
+    rw [show {β : ℝ | |β| < r} = Set.Ioo (-r) r by ext x; simp only [Set.mem_ofPred_eq, Set.mem_Ioo, abs_lt],
+      Real.volume_Ioo, show r - -r = 2 * r by ring]
+  rw [archIntegral]
+  refine (MeasureTheory.norm_setIntegral_le_of_norm_le_const (C := B * B * E)
+    (by rw [hv]; exact ENNReal.ofReal_lt_top) ?_).trans ?_
+  · intro β hβ
+    have hs := hb u hu q hq p hp n hn m hm β hβ
+    have hs' := hb u hu q hq p' hp' n' hn' m' hm' β hβ
+    rw [norm_mul, norm_mul, Complex.norm_conj, charNorm, mul_one]
+    have hB : 0 ≤ B := by dsimp [B]; positivity
+    rcases hE with rfl | ⟨hne, rfl⟩
+    · rw [mul_one]
+      exact mul_le_mul hs.1 hs'.1 (norm_nonneg _) hB
+    · by_cases he : n ∈ symBox L ∧ m ∈ symBox L
+      · rw [mul_assoc]
+        exact mul_le_mul hs.1 (hs'.2 fun h => hne ⟨he, h⟩) (norm_nonneg _) hB
+      · rw [mul_right_comm]
+        exact mul_le_mul (hs.2 he) hs'.1 (norm_nonneg _) (by positivity)
+  · rw [MeasureTheory.measureReal_def, hv, ENNReal.toReal_ofReal (by positivity)]
+    have hle : r ≤ 1 / (Q * paramM N) := one_div_le_one_div_of_le (by positivity)
+      (mul_le_mul_of_nonneg_right hqQ hM.le)
+    refine (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hle (by norm_num : (0 : ℝ) ≤ 2))
+      (by dsimp [B]; positivity)).trans_eq ?_
+    dsimp only [B, paramM]
+    field_simp
+    ring
+
+private theorem coarseScale {N Q : ℝ} (hN : 5 ≤ N) (hQ : paramX N ≤ Q) (hM : Q < paramM N) :
+    0 < paramX N ^ 3 / (Q * paramT N) ∧ paramX N ^ 3 / (Q * paramT N) ≤ N ^ 3 ∧
+    2 * Q + 1 ≤ N ^ 2 := by
+  have h1 : 1 ≤ N := by linarith
+  have hX : 1 ≤ paramX N := Real.one_le_rpow h1 (by norm_num)
+  have ht : 1 ≤ paramT N := Real.one_le_rpow h1 (by norm_num)
+  have hq := hX.trans hQ
+  have hx : paramX N ≤ N := rpowSmall h1 (by norm_num)
+  have hm : paramM N ≤ N := by
+    rw [paramM, paramX, paramT, ← Real.rpow_add (by linarith)]
+    exact rpowSmall h1 (by norm_num)
+  have h0 : 0 < paramX N := by linarith
+  have ht0 : 0 < paramT N := by linarith
+  have hq0 : 0 < Q := by linarith
+  exact ⟨by positivity, (div_le_self (by positivity) (one_le_mul_of_one_le_of_one_le hq ht)).trans
+    (pow_le_pow_left₀ h0.le hx 3), by nlinarith⟩
+
+private def quad (S : Finset ℤ) := (S ×ˢ S) ×ˢ (S ×ˢ S)
+
+private theorem sumCut {α : Type} (A B : Finset α) (f : α → ℂ) (g : α → ℝ)
+    (hg : ∀ z, 0 ≤ g z) {E : ℝ} (hE : 0 ≤ E)
+    (hin : ∀ z ∈ A, z ∈ B → ‖f z‖ ≤ g z)
+    (hout : ∀ z ∈ A, z ∉ B → ‖f z‖ ≤ E) :
+    ‖∑ z ∈ A, f z‖ ≤ (∑ z ∈ B, g z) + A.card * E := by
+  classical
+  have hle : (∑ z ∈ A, if z ∈ B then g z else 0) ≤ ∑ z ∈ B, g z := by
+    rw [← sum_filter]
+    exact sum_le_sum_of_subset_of_nonneg (fun z hz => (mem_filter.mp hz).2) (fun z _ _ => hg z)
+  refine (norm_sum_le _ _).trans (le_trans ?_ (add_le_add_left hle _))
+  rw [← nsmul_eq_mul, ← sum_const, ← sum_add_distrib]
+  refine sum_le_sum fun z hz => ?_
+  split
+  · exact (hin z hz ‹_›).trans (le_add_of_nonneg_right hE)
+  · rw [zero_add]
+    exact hout z hz ‹_›
+
+private theorem sumError {α : Type} (s : Finset α) {c E : ℝ} (hc : (s.card : ℝ) ≤ c) (hE : 0 ≤ E)
+    (f : α → ℂ) (g : α → ℝ) (hb : ∀ i ∈ s, ‖f i‖ ≤ g i + E) :
+    ‖∑ i ∈ s, f i‖ ≤ (∑ i ∈ s, g i) + c * E := by
+  refine (norm_sum_le _ _).trans ((sum_le_sum hb).trans ?_)
+  rw [sum_add_distrib, sum_const, nsmul_eq_mul]
+  exact add_le_add le_rfl (mul_le_mul_of_nonneg_right hc hE)
+
+private theorem residueCount {N : ℝ} {q : ℕ} (u : ℕ) (hq : (q : ℝ) ≤ N ^ 2) :
+    ((quad (symRes (q0Val q u))).card : ℝ) ≤ N ^ 8 := by
+  have hd : (q0Val q u : ℝ) ≤ N ^ 2 := (Nat.cast_le.mpr (Nat.div_le_self q _)).trans hq
+  simp only [quad, card_product, card_symRes, Nat.cast_mul]
+  rw [show N ^ 8 = N ^ 2 * N ^ 2 * (N ^ 2 * N ^ 2) by ring]
+  gcongr
+
+private theorem frequencyCut {v : Fin 4 → ℤ} {Υ : SmoothWeight} {P : CircleParams} {N Q : ℝ}
+    {L : ℕ} (hb : LambdaBound v Υ P N Q L) (hN : 5 ≤ N) (hQ : paramX N ≤ Q) (hM : Q < paramM N)
+    {u q : ℕ} (hu : u ∈ Ico 1 ⌈P.U N⌉₊) (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊)
+    {p p' : Gamma × Gamma} (hp : p ∈ familyPairs v P N) (hp' : p' ∈ familyPairs v P N)
+    (pred : ℤ → ℤ → ℤ → ℤ → Prop) [∀ i j k l, Decidable (pred i j k l)] :
+    ‖∑ n ∈ symRes (q0Val q u), ∑ m ∈ symRes (q0Val q u),
+      ∑ n' ∈ symRes (q0Val q u), ∑ m' ∈ symRes (q0Val q u),
+      if pred n m n' m' then SsumEff q u (tag v p) (tag v p') n m n' m' *
+        archIntegral Υ N q u (tag v p) (tag v p') n m n' m' else 0‖ ≤
+      32 * (paramX N ^ 3 / (Q * paramT N)) * (1 / (u : ℝ) ^ 4) *
+        (∑ n ∈ symBox L, ∑ m ∈ symBox L, ∑ n' ∈ symBox L, ∑ m' ∈ symBox L,
+          if pred n m n' m' then ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ else 0) +
+        N ^ 8 * (32 * N ^ 5 * (1 / N ^ 160)) := by
+  let c := 32 * (paramX N ^ 3 / (Q * paramT N)) * (1 / (u : ℝ) ^ 4)
+  let S := SsumEff q u (tag v p) (tag v p')
+  let I := archIntegral Υ N q u (tag v p) (tag v p')
+  let f := fun z : (ℤ × ℤ) × ℤ × ℤ => if pred z.1.1 z.1.2 z.2.1 z.2.2 then
+    S z.1.1 z.1.2 z.2.1 z.2.2 * I z.1.1 z.1.2 z.2.1 z.2.2 else 0
+  let g := fun z : (ℤ × ℤ) × ℤ × ℤ => c * (if pred z.1.1 z.1.2 z.2.1 z.2.2 then
+    ‖S z.1.1 z.1.2 z.2.1 z.2.2‖ else 0)
+  obtain ⟨hc, hc', hqq⟩ := coarseScale hN hQ hM
+  have h0 : 0 < N := by linarith
+  have h1 : 1 ≤ N := by linarith
+  have hu1 : (1 : ℝ) ≤ u := by exact_mod_cast (mem_Ico.mp hu).1
+  have hc0 : 0 ≤ c := by dsimp [c]; positivity
+  have hg : ∀ z, 0 ≤ g z := fun z => mul_nonneg hc0 (by split <;> positivity)
+  have hq2 : (q : ℝ) ≤ N ^ 2 := by linarith [(denomBounds h1 hQ hq).2.2]
+  have hcard := residueCount u hq2
+  have hcut := sumCut (quad (symRes (q0Val q u))) (quad (symBox L)) f g hg
+    (show 0 ≤ 32 * N ^ 5 * (1 / N ^ 160) by positivity)
+  suffices hi : ∀ z ∈ quad (symRes (q0Val q u)), z ∈ quad (symBox L) → ‖f z‖ ≤ g z by
+    have ho : ∀ z ∈ quad (symRes (q0Val q u)), z ∉ quad (symBox L) →
+        ‖f z‖ ≤ 32 * N ^ 5 * (1 / N ^ 160) := by
+      rintro ⟨⟨n, m⟩, n', m'⟩ hz hout
+      simp only [quad, mem_product] at hz hout
+      dsimp only [f]
+      split
+      · rw [norm_mul]
+        have hs := (sEffSmall (denomBounds h1 hQ hq).1 (mem_Ico.mp hu).1
+          (tag v p) (tag v p') n m n' m').trans hq2
+        have ha := archBound hb h1 hQ hu hq hp hp' hz.1.1 hz.1.2 hz.2.1 hz.2.2
+          (Or.inr ⟨hout, rfl⟩)
+        have hcl : c ≤ 32 * N ^ 3 := by
+          have h4 : 1 / (u : ℝ) ^ 4 ≤ 1 := div_le_self zero_le_one (one_le_pow₀ hu1)
+          exact (mul_le_of_le_one_right (by positivity) h4).trans
+            (mul_le_mul_of_nonneg_left hc' (by norm_num))
+        exact (mul_le_mul hs (ha.trans (mul_le_mul_of_nonneg_right hcl (by positivity)))
+          (norm_nonneg _) (sq_nonneg _)).trans_eq (by ring)
+      · rw [norm_zero]; positivity
+    have hfinal := (hcut hi ho).trans (add_le_add le_rfl (mul_le_mul_of_nonneg_right hcard (by positivity)))
+    simpa only [quad, sum_product, f, g, ← mul_sum, S, I, c] using hfinal
+  rintro ⟨⟨n, m⟩, n', m'⟩ hz _
+  simp only [quad, mem_product] at hz
+  dsimp only [f, g]
+  split
+  · rw [norm_mul, mul_comm]
+    have ha := archBound hb h1 hQ hu hq hp hp' hz.1.1 hz.1.2 hz.2.1 hz.2.2 (Or.inl rfl)
+    rw [mul_one] at ha
+    exact mul_le_mul_of_nonneg_right ha (norm_nonneg _)
+  · simp
+
+private theorem swapFour {α : Type} (s : Finset α) (B : Finset ℤ)
+    (f : α → ℤ → ℤ → ℤ → ℤ → ℝ) :
+    (∑ n ∈ B, ∑ m ∈ B, ∑ n' ∈ B, ∑ m' ∈ B, ∑ p ∈ s, f p n m n' m') =
+      ∑ p ∈ s, ∑ n ∈ B, ∑ m ∈ B, ∑ n' ∈ B, ∑ m' ∈ B, f p n m n' m' := by
+  have h := sum_comm (s := s) (t := quad B)
+    (f := fun p z => f p z.1.1 z.1.2 z.2.1 z.2.2)
+  simpa only [quad, sum_product] using h.symm
+
+open scoped Classical in
+private theorem orderRHS (v : Fin 4 → ℤ) (P : CircleParams) (N Q : ℝ) (L : ℕ)
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop) :
+    lemma9_1RHS v P N Q L pred =
+      P.U N * (paramX N ^ 3 / (Q * paramT N)) *
+      ∑ u ∈ Ico 1 ⌈P.U N⌉₊, (1 / (u : ℝ) ^ 4) * ∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊,
+        ∑ p ∈ familyPairs v P N, ∑ p' ∈ familyPairs v P N,
+        ∑ n ∈ symBox L, ∑ m ∈ symBox L, ∑ n' ∈ symBox L, ∑ m' ∈ symBox L,
+        if pred u q p p' n m n' m' then
+          ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ else 0 := by
+  rw [lemma9_1RHS, ← mul_div_assoc]
+  congr 1
+  refine sum_congr rfl fun u _ => congrArg (_ * ·) (sum_congr rfl fun q _ => ?_)
+  rw [swapFour]
+  exact sum_congr rfl fun p _ => swapFour _ _ _
+
+private theorem uCount {U : ℝ} (hU : 1 ≤ U) : ((Ico 1 ⌈U⌉₊).card : ℝ) ≤ U := by
+  have h : 1 ≤ ⌈U⌉₊ := by exact_mod_cast hU.trans (Nat.le_ceil U)
+  rw [Nat.card_Ico, Nat.cast_sub h, Nat.cast_one]
+  linarith [Nat.ceil_lt_add_one (show 0 ≤ U by linarith)]
+
+private theorem qCount {Q : ℝ} (hQ : 1 ≤ Q) :
+    ((Ico ⌈Q⌉₊ ⌈2 * Q⌉₊).card : ℝ) ≤ 2 * Q := by
+  have h : 1 ≤ ⌈Q⌉₊ := by exact_mod_cast hQ.trans (Nat.le_ceil Q)
+  exact (Nat.cast_le.mpr (card_le_card (Ico_subset_Ico h le_rfl))).trans
+    (uCount (by linarith))
+
+open scoped Classical in
+private theorem totalCut {v : Fin 4 → ℤ} {Υ : SmoothWeight} {P : CircleParams} {N : ℕ} {Q : ℝ}
+    {L : ℕ} (hb : LambdaBound v Υ P N Q L) (hN : 5 ≤ N) (hQ : paramX N ≤ Q) (hM : Q < paramM N)
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop) :
+    IQPart v Υ P N Q pred ≤ 32 * lemma9_1RHS v P N Q L pred + 32 * (N : ℝ) ^ (-(10 : ℝ)) := by
+  have h5 : (5 : ℝ) ≤ N := by exact_mod_cast hN
+  have h1 : (1 : ℝ) ≤ N := by linarith
+  have h0 : (0 : ℝ) < N := by linarith
+  have hU := (scaleU P h1).1
+  have hU0 : 0 ≤ P.U N := by linarith
+  have hu := (scaleU P h1).2.2.trans (rpowSmall h1 (by norm_num))
+  have hq := (qCount ((Real.one_le_rpow h1 (by norm_num)).trans hQ)).trans
+    (show 2 * Q ≤ (N : ℝ) ^ 2 by linarith [(coarseScale h5 hQ hM).2.2])
+  have hp := roughCount v P hN
+  let E := (N : ℝ) ^ 8 * (32 * (N : ℝ) ^ 5 * (1 / (N : ℝ) ^ 160))
+  have he : 0 ≤ E := by dsimp [E]; positivity
+  have htail : P.U N * (N * ((N : ℝ) ^ 2 * ((N : ℝ) ^ 64 * ((N : ℝ) ^ 64 * E)))) ≤
+      32 * (N : ℝ) ^ (-(10 : ℝ)) := by
+    rw [Real.rpow_neg h0.le, Real.rpow_ofNat]
+    refine (mul_le_mul_of_nonneg_right hu (by positivity :
+      0 ≤ (N : ℝ) * ((N : ℝ) ^ 2 * ((N : ℝ) ^ 64 * ((N : ℝ) ^ 64 * E))))).trans ?_
+    dsimp only [E]
+    field_simp
+    nlinarith [one_le_pow₀ h1 (n := 5)]
+  rw [IQPart, IQSum, orderRHS]
+  refine le_trans ?_ (add_le_add le_rfl htail)
+  rw [← mul_assoc, mul_left_comm (32 : ℝ), mul_assoc (P.U N), ← mul_add]
+  refine mul_le_mul_of_nonneg_left ?_ hU0
+  rw [mul_sum]
+  refine sumError _ ((uCount hU).trans hu) (by positivity) _ _ fun u hu' => ?_
+  rw [← mul_assoc, mul_sum]
+  refine sumError _ hq (by positivity) _ _ fun q hq' => ?_
+  rw [mul_sum]
+  refine sumError _ hp (by positivity) _ _ fun p hp' => ?_
+  rw [mul_sum]
+  exact sumError _ hp he _ _ fun p' hp'' => frequencyCut hb h5 hQ hM hu' hq' hp' hp''
+    (pred u q p p')
+
+end Truncation
+
 /-- Paper: §9, Lemma 9.1, eq. (9.6), pp. 48–49.
 Deviation: E-901. For every slack exponent $\varepsilon_0 > 0$, there exists $C > 0$ (uniform in
 $\Upsilon$, $N$, $Q \in [X, M)$, and the selection predicate `Pred`) such that for every smooth
@@ -596,7 +1490,9 @@ theorem lemma9_1 (v : Fin 4 → ℤ) (P : Sec3.CircleParams) (ε₀ : ℝ) (hε�
           ∀ Pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop,
             IQPart v Υ P N Q Pred ≤
               C * lemma9_1RHS v P N Q (boxCutoff ε₀ P N Q) Pred + C * (N : ℝ) ^ (-(10 : ℝ)) := by
-  sorry
+  refine ⟨32, by norm_num, fun Υ => ?_⟩
+  obtain ⟨N₀, h₀, h⟩ := lambdaControl v Υ P ε₀ hε₀
+  exact ⟨N₀, by omega, fun N hn Q hQ hM => totalCut (h N hn Q hQ) (h₀.trans hn) hQ hM⟩
 
 /-- Paper: §9, Lemma 9.1, eq. (9.6), pp. 48–49 (standard specialization at $\varepsilon_0 = 10^{-5}$).
 Deviation: E-901. Direct specialization of `lemma9_1` to
@@ -624,6 +1520,354 @@ theorem prop9_2_exponent {N : ℝ} (hN : 0 ≤ N) :
     congr 1
     norm_num
 
+section FamilyEstimate
+
+open Sec2 Sec3 Sec4 Sec5b Finset
+
+-- A small loss in the exponent is harmless here. This gives the count directly
+-- from convergence above the critical exponent, without a ball asymptotic.
+private theorem entryProduct {A B : Matrix (Fin 4) (Fin 4) ℝ} {a b : ℝ}
+    (ha : ∀ i j, |A i j| ≤ a) (hb : ∀ i j, |B i j| ≤ b) (i j : Fin 4) :
+    |(A * B) i j| ≤ 4 * (a * b) := by
+  rw [Matrix.mul_apply]
+  refine (abs_sum_le_sum_abs _ _).trans ((sum_le_card_nsmul _ _ (a * b) ?_).trans_eq
+    (by simp [nsmul_eq_mul]))
+  intro l _
+  rw [abs_mul]
+  exact mul_le_mul (ha _ _) (hb _ _) (abs_nonneg _) ((abs_nonneg _).trans (ha i l))
+
+private theorem liftDist {γ : Gamma} {g : Matrix.SpecialLinearGroup (Fin 2) ℂ}
+    (hg : iota g = γ.val.val.map (Int.cast : ℤ → ℝ)) {T : ℝ}
+    (hγ : frobNormInt γ.val.val < 2 * T) : hypDistOrigin g ≤ Real.log (384 * T) := by
+  have he : iota0 g = KConj * (γ.val.val.map (Int.cast : ℤ → ℝ)) * KConjInv := by
+    rw [← hg, iota_def, inv_KConj, ← Matrix.mul_assoc, ← Matrix.mul_assoc, KConj_mul_KConjInv,
+      Matrix.one_mul, Matrix.mul_assoc, KConj_mul_KConjInv, Matrix.mul_one]
+  have hK : ∀ i j, |KConj i j| ≤ 3 := by
+    intro i j; fin_cases i <;> fin_cases j <;> norm_num [KConj]
+  have hI : ∀ i j, |KConjInv i j| ≤ 1 := by
+    intro i j; fin_cases i <;> fin_cases j <;> norm_num [KConjInv]
+  have hb : ∀ i j, |iota0 g i j| ≤ 4 * (4 * (3 * (2 * T)) * 1) := by
+    rw [he]
+    exact entryProduct (entryProduct hK (fun i j => (entryBound γ.val.val i j).trans hγ.le)) hI
+  have hf : frobNormSL2CSq g =
+      iota0 g 0 0 - iota0 g 0 3 - iota0 g 3 0 + iota0 g 3 3 := by
+    simp [frobNormSL2CSq, Fin.sum_univ_two, Complex.normSq_apply, iota0, iota0Formula]
+    ring
+  have hle : frobNormSL2CSq g ≤ 384 * T := by
+    linarith [abs_le.mp (hb 0 0), abs_le.mp (hb 0 3), abs_le.mp (hb 3 0), abs_le.mp (hb 3 3)]
+  have h2 := two_le_frobNormSL2CSq g
+  have hs : Real.sqrt (frobNormSL2CSq g ^ 2 - 4) ≤ frobNormSL2CSq g :=
+    Real.sqrt_le_iff.mpr ⟨by linarith, by linarith⟩
+  exact Real.log_le_log (by linarith [Real.sqrt_nonneg (frobNormSL2CSq g ^ 2 - 4)] :
+    0 < (frobNormSL2CSq g + Real.sqrt (frobNormSL2CSq g ^ 2 - 4)) / 2) (by linarith)
+
+private theorem chooseLifts :
+    ∃ G : Gamma → ↥GammaTilde, (∀ γ, iota (G γ).val = γ.val.val.map (Int.cast : ℤ → ℝ)) ∧
+      Function.Injective G := by
+  have he (γ : Gamma) : ∃ g : ↥GammaTilde, iota g.val = γ.val.val.map (Int.cast : ℤ → ℝ) := by
+    obtain ⟨g, h, hg⟩ := iota_lift γ
+    exact ⟨⟨g, h⟩, hg⟩
+  let G := fun γ => (he γ).choose
+  refine ⟨G, fun γ => (he γ).choose_spec, fun γ γ' heq => ?_⟩
+  have hm := (he γ).choose_spec.symm.trans
+    ((congrArg (fun g : ↥GammaTilde => iota g.val) heq).trans (he γ').choose_spec)
+  refine Subtype.ext (Units.ext (Matrix.ext fun i j => ?_))
+  have hij := congrArg (fun M : Matrix (Fin 4) (Fin 4) ℝ => M i j) hm
+  simpa only [Matrix.map_apply, Int.cast_inj] using hij
+
+private theorem spinSeries (e : ℝ) (he : 0 < e) :
+    ∃ s : ℝ, 0 ≤ s ∧ s < delta + e ∧ ∃ w : Gamma → ℝ, Summable w ∧ (∀ γ, 0 ≤ w γ) ∧
+      ∀ (T : ℝ), 1 ≤ T → ∀ γ : Gamma, frobNormInt γ.val.val < 2 * T →
+        1 ≤ w γ * (384 * T) ^ s := by
+  let S := {s : ℝ | 0 ≤ s ∧ Summable (fun g : GammaTilde => Real.exp (-s * hypDistOrigin g.val))}
+  have hd : delta = sInf S := rfl
+  have hne : S.Nonempty := by
+    by_contra hn
+    rw [Set.not_nonempty_iff_eq_empty.mp hn, Real.sInf_empty] at hd
+    linarith [one_lt_delta]
+  obtain ⟨s, ⟨hs, hg⟩, he'⟩ := exists_lt_of_csInf_lt hne (show sInf S < delta + e by linarith)
+  obtain ⟨G, hG, hi⟩ := chooseLifts
+  refine ⟨s, hs, he', fun γ => Real.exp (-s * hypDistOrigin (G γ).val), hg.comp_injective hi,
+    fun γ => (Real.exp_pos _).le, fun T hT γ hγ => ?_⟩
+  rw [Real.rpow_def_of_pos (by linarith : 0 < 384 * T), ← Real.exp_add, Real.one_le_exp_iff]
+  nlinarith [liftDist (hG γ) hγ]
+
+private theorem familyEstimate (v : Fin 4 → ℤ) (P : CircleParams) (e : ℝ) (he : 0 < e) :
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℝ, 1 ≤ N →
+      ((familyPairs v P N).card : ℝ) ≤ C * N ^ ((delta + e) / 100) := by
+  obtain ⟨s, _, hse, w, hw, h0, hb⟩ := spinSeries e he
+  let W := fun p : Gamma × Gamma => w p.1 * w p.2
+  have hW : Summable W := hw.mul_of_nonneg hw h0 h0
+  have hW0 : ∀ p, 0 ≤ W p := fun _ => mul_nonneg (h0 _) (h0 _)
+  let D := (∑' p, W p) + 1
+  have hD : 0 < D := add_pos_of_nonneg_of_pos (tsum_nonneg hW0) one_pos
+  refine ⟨D * (384 * 384 : ℝ) ^ s, by positivity, fun N hN => ?_⟩
+  obtain ⟨h1, h2, _, _⟩ := boundsT P hN
+  have hN0 : 0 < N := by linarith
+  have ht : 0 < paramT N := Real.rpow_pos_of_pos hN0 _
+  have hl : ∀ p ∈ familyPairs v P N, 1 ≤ W p * (384 * 384 * paramT N) ^ s := by
+    intro p hp
+    have ho := mem_familyPairs.mp hp
+    have h := one_le_mul_of_one_le_of_one_le (hb _ h1 p.1 ho.2.1.2) (hb _ h2 p.2 ho.2.2.1.2)
+    rw [mul_mul_mul_comm, ← Real.mul_rpow (by positivity) (by positivity), mul_mul_mul_comm
+      (384 : ℝ), P.T₁_mul_T₂ hN0.le] at h
+    exact h
+  have hh := sum_le_sum hl
+  rw [sum_const, nsmul_eq_mul, mul_one, ← sum_mul] at hh
+  refine hh.trans ((mul_le_mul_of_nonneg_right
+    ((hW.sum_le_tsum _ (fun p _ => hW0 p)).trans (show (∑' p, W p) ≤ D by dsimp [D]; linarith))
+    (by positivity)).trans ?_)
+  rw [Real.mul_rpow (by norm_num) ht.le, ← mul_assoc, paramT, ← Real.rpow_mul hN0.le]
+  exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hN (by linarith)) (by positivity)
+
+end FamilyEstimate
+
+section ArcEstimates
+
+open Sec3 Sec5b Finset
+open scoped Classical
+
+-- Sum the four frequencies and the second form with the first form fixed.
+private noncomputable def sliceSum (v : Fin 4 → ℤ) (P : CircleParams) (N : ℝ)
+    (L u q : ℕ) (p : Gamma × Gamma)
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop) : ℝ :=
+  ∑ p' ∈ familyPairs v P N,
+    ∑ n ∈ symBox L, ∑ m ∈ symBox L, ∑ n' ∈ symBox L, ∑ m' ∈ symBox L,
+      if pred u q p p' n m n' m' then
+        ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ else 0
+
+private theorem sumBound {α : Type} (s : Finset α) {C D : ℝ} (hc : (s.card : ℝ) ≤ C)
+    (hd : 0 ≤ D) (f : α → ℝ) (hf : ∀ x ∈ s, f x ≤ D) : ∑ x ∈ s, f x ≤ C * D := by
+  refine (sum_le_card_nsmul s f D hf).trans ?_
+  rw [nsmul_eq_mul]
+  exact mul_le_mul_of_nonneg_right hc hd
+
+private theorem boxSize {N Q e : ℝ} {P : CircleParams} (hN : 1 ≤ N) (he : 0 < e)
+    (hu : P.U N ≤ N ^ e) (hQ : paramX N ≤ Q) (hM : Q < paramM N) :
+    1 ≤ boxCutoff e P N Q ∧
+    (boxCutoff e P N Q : ℝ) ≤ 2 * (N ^ e) ^ 2 * (Q / paramX N) ∧
+    (boxCutoff e P N Q : ℝ) ≤ 2 * (N ^ e) ^ 2 * paramT N := by
+  have h1 := Real.one_le_rpow hN he.le
+  have hx : 1 ≤ paramX N := Real.one_le_rpow hN (by norm_num)
+  have hX : 0 < paramX N := by linarith
+  have hq : 1 ≤ Q / paramX N := (le_div_iff₀ hX).mpr (by linarith)
+  have hr : Q / paramX N ≤ paramT N := (div_le_iff₀ hX).mpr (by rw [mul_comm]; exact hM.le)
+  have hy := one_le_mul_of_one_le_of_one_le (one_le_mul_of_one_le_of_one_le h1 (scaleU P hN).1) hq
+  rw [boxCutoff, mul_div_assoc]
+  refine ⟨by exact_mod_cast hy.trans (Nat.le_ceil _), ?_⟩
+  suffices hh : (⌈N ^ e * P.U N * (Q / paramX N)⌉₊ : ℝ) ≤ 2 * (N ^ e) ^ 2 * (Q / paramX N) from
+    ⟨hh, hh.trans (mul_le_mul_of_nonneg_left hr (by positivity))⟩
+  refine (Nat.ceil_lt_add_one (by linarith : 0 ≤ N ^ e * P.U N * (Q / paramX N))).le.trans ?_
+  have ha := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hu (by linarith : 0 ≤ N ^ e))
+    (show 0 ≤ Q / paramX N by linarith)
+  linarith
+
+private theorem symSize {L : ℕ} : ((symBox L).card : ℝ) ≤ 2 * (L : ℝ) := by
+  have h : (symBox L).card ≤ 2 * L := by rw [symBox, Int.card_Ioo]; omega
+  exact_mod_cast h
+
+-- Collect a bound for one fixed (u, p) after summation over q. The factor
+-- Q/X cancels against the prefactor of (9.6), leaving X²/T = N/T².
+private theorem rhsCollect {v : Fin 4 → ℤ} {P : CircleParams} {N Q e z D F : ℝ}
+    (hN : 1 ≤ N) (hQ : paramX N ≤ Q) (hU : P.U N ≤ N ^ e)
+    (hD : 0 < D) (hF : 0 < F)
+    (hf : ((familyPairs v P N).card : ℝ) ≤ F * N ^ ((delta + e) / 100))
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop)
+    (hb : ∀ u ∈ Ico 1 ⌈P.U N⌉₊, ∀ p ∈ familyPairs v P N,
+      (1 / (u : ℝ) ^ 4) * (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊,
+        sliceSum v P N (boxCutoff e P N Q) u q p pred) ≤ Q / paramX N * (D * N ^ z)) :
+    lemma9_1RHS v P N Q (boxCutoff e P N Q) pred ≤
+      F * D * N * paramT N ^ (2 * (delta - 1)) *
+        N ^ (2 * e + (delta + e) / 100 + z - 2 * delta / 100) := by
+  have h0 : 0 < N := by linarith
+  have hX : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hT : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have hQ' := hX.trans_le hQ
+  have hu := (scaleU P hN).1
+  have hu0 : 0 < P.U N := by linarith
+  rw [orderRHS]
+  refine (mul_le_mul (mul_le_mul_of_nonneg_right hU (by positivity))
+    (sumBound _ ((uCount hu).trans hU) (show 0 ≤ F * N ^ ((delta + e) / 100) *
+      (Q / paramX N * (D * N ^ z)) by positivity) _ ?_) ?_ (by positivity)).trans_eq ?_
+  · intro u hu'
+    rw [sum_comm, mul_sum]
+    exact sumBound _ hf (by positivity) _ (hb u hu')
+  · repeat' first | apply sum_nonneg; intro _ _ | apply mul_nonneg | positivity
+  · have hscale : paramX N ^ 2 = N / paramT N :=
+      (eq_div_iff hT.ne').mpr (by rw [mul_comm]; exact paramT_mul_paramX_sq h0.le)
+    calc
+      _ = F * D * N * ((N ^ e) ^ 2 * N ^ ((delta + e) / 100) * N ^ z / paramT N ^ 2) := by
+        rw [show paramX N ^ 3 = paramX N * (N / paramT N) by rw [← hscale]; ring]
+        field_simp
+      _ = _ := by
+        rw [paramT, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_mul_natCast h0.le,
+          ← Real.rpow_mul h0.le, ← Real.rpow_add h0, ← Real.rpow_add h0, ← Real.rpow_sub h0,
+          mul_assoc (F * D * N), ← Real.rpow_add h0]
+        congr 2
+        push_cast
+        ring
+
+private theorem finishArc (v : Fin 4 → ℤ) (P : CircleParams) {e z : ℝ} (he : 0 < e)
+    (hle : 2 * e + (delta + e) / 100 + z - 2 * delta / 100 ≤ -e) (he1 : e ≤ 1)
+    (hu : ∀ N : ℝ, 1 ≤ N → P.U N ≤ N ^ e)
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop)
+    {D : ℝ} (hD : 0 < D)
+    (hb : ∀ N : ℕ, 1 ≤ N → ∀ Q : ℝ, paramX N ≤ Q → Q < paramM N →
+      ∀ u ∈ Ico 1 ⌈P.U N⌉₊, ∀ p ∈ familyPairs v P N,
+        (1 / (u : ℝ) ^ 4) * (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊,
+          sliceSum v P N (boxCutoff e P N Q) u q p pred) ≤ Q / paramX N * (D * (N : ℝ) ^ z)) :
+    ∃ η : ℝ, 0 < η ∧ ∃ C : ℝ, 0 < C ∧
+      ∀ Υ : SmoothWeight, ∃ N₀ : ℕ, 1 ≤ N₀ ∧ ∀ N : ℕ, N₀ ≤ N →
+        ∀ Q : ℝ, paramX N ≤ Q → Q < paramM N →
+          IQPart v Υ P N Q pred ≤ C * N * paramT N ^ (2 * (delta - 1)) * (N : ℝ) ^ (-η) := by
+  obtain ⟨F, hF, hf⟩ := familyEstimate v P e he
+  obtain ⟨C, hC, hmain⟩ := lemma9_1 v P e he
+  refine ⟨e, he, C * (F * D + 1), by positivity, fun Υ => ?_⟩
+  obtain ⟨N₀, h₀, h⟩ := hmain Υ
+  refine ⟨N₀, h₀, fun N hn Q hQ hM => ?_⟩
+  have h1 := h₀.trans hn
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast h1
+  have ht : 1 ≤ paramT N := Real.one_le_rpow hN (by norm_num)
+  have ht' := Real.one_le_rpow ht (show 0 ≤ 2 * (delta - 1) by linarith [one_lt_delta])
+  have hle' := rhsCollect hN hQ (hu _ hN) hD hF (hf _ hN) pred (hb N h1 Q hQ hM)
+  have hm := hle'.trans (mul_le_mul_of_nonneg_left
+    (Real.rpow_le_rpow_of_exponent_le hN hle) (by positivity))
+  have he' : (N : ℝ) ^ (-(10 : ℝ)) ≤ N * paramT N ^ (2 * (delta - 1)) * (N : ℝ) ^ (-e) :=
+    (Real.rpow_le_rpow_of_exponent_le hN (by linarith : -(10 : ℝ) ≤ -e)).trans
+      (le_mul_of_one_le_left (by positivity) (one_le_mul_of_one_le_of_one_le hN ht'))
+  exact (h N hn Q hQ hM pred).trans ((add_le_add (mul_le_mul_of_nonneg_left hm hC.le)
+    (mul_le_mul_of_nonneg_left he' hC.le)).trans_eq (by ring))
+
+private theorem sumSlices {v : Fin 4 → ℤ} {P : CircleParams} {N Q e : ℝ} {u : ℕ}
+    {p : Gamma × Gamma} {W : ℕ → ℝ} {C D z : ℝ} (hN : 1 ≤ N) (hu : 1 ≤ u)
+    (hC : 0 < C) (hD : 0 < D)
+    (hw : (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, W q) ≤ C * Q * N ^ e)
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop)
+    (hb : ∀ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, paramX N * sliceSum v P N (boxCutoff e P N Q) u q p pred ≤
+      W q * (D * N ^ z)) :
+    (1 / (u : ℝ) ^ 4) * (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊,
+      sliceSum v P N (boxCutoff e P N Q) u q p pred) ≤ Q / paramX N * (C * D * N ^ (z + e)) := by
+  have h0 : 0 < N := by linarith
+  have hx : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hs := sum_le_sum hb
+  rw [← mul_sum, ← sum_mul] at hs
+  have hu' : 1 ≤ (u : ℝ) := by exact_mod_cast hu
+  have hu4 : 1 / (u : ℝ) ^ 4 ≤ 1 := div_le_self zero_le_one (one_le_pow₀ hu')
+  refine (mul_le_of_le_one_left ?_ hu4).trans ?_
+  · simp only [sliceSum]
+    positivity
+  apply le_of_mul_le_mul_left _ hx
+  refine hs.trans ((mul_le_mul_of_nonneg_right hw (by positivity)).trans_eq ?_)
+  rw [Real.rpow_add h0]
+  field_simp
+
+-- Both (9.7) and (9.10) admit the common saving N^(-41/1000) on X times
+-- the modular sum, apart from the gcd weight. The four box counts cost
+-- at most 4^4 N^(8/100000) T^4, leaving a saving of at least N^(-1/2000).
+private theorem sliceBound {v : Fin 4 → ℤ} {P : CircleParams} {N Q F D W : ℝ} {u q : ℕ}
+    {p : Gamma × Gamma} (hN : 1 ≤ N) (hQ : paramX N ≤ Q) (hM : Q < paramM N)
+    (hF : 0 < F) (hD : 0 < D) (hW : 0 ≤ W)
+    (hf : ((familyPairs v P N).card : ℝ) ≤ F * N ^ ((delta + 1 / 100000) / 100))
+    (pred : ℕ → ℕ → (Gamma × Gamma) → (Gamma × Gamma) → ℤ → ℤ → ℤ → ℤ → Prop)
+    (hb : ∀ p' ∈ familyPairs v P N, ∀ n ∈ symBox (stdBoxCutoff P N Q),
+      ∀ m ∈ symBox (stdBoxCutoff P N Q), ∀ n' ∈ symBox (stdBoxCutoff P N Q),
+      ∀ m' ∈ symBox (stdBoxCutoff P N Q), pred u q p p' n m n' m' →
+      paramX N * ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ ≤ W * (D * N ^ (-(41 / 1000 : ℝ)))) :
+    paramX N * sliceSum v P N (stdBoxCutoff P N Q) u q p pred ≤
+      W * (F * 4 ^ 4 * D * N ^ ((delta + 1 / 100000) / 100 - 1 / 2000)) := by
+  have h0 : 0 < N := by linarith
+  have ht : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  let B := 4 * (N ^ (1 / 100000 : ℝ)) ^ 2 * paramT N
+  have hB : 0 < B := by dsimp [B]; positivity
+  have hL : ((symBox (stdBoxCutoff P N Q)).card : ℝ) ≤ B := by
+    refine symSize.trans ?_
+    have h := (boxSize hN (by norm_num) (scaleU P hN).2.2 hQ hM).2.2
+    dsimp only [stdBoxCutoff, B]
+    linarith
+  simp only [sliceSum, mul_sum]
+  let A := W * (D * N ^ (-(41 / 1000 : ℝ)))
+  have ha : 0 ≤ A := by dsimp [A]; positivity
+  refine (sumBound _ hf (show 0 ≤ B * (B * (B * (B * A))) by positivity) _ ?_).trans ?_
+  · refine fun p' hp' => sumBound _ hL (by positivity) _ fun n hn =>
+      sumBound _ hL (by positivity) _ fun m hm => sumBound _ hL (by positivity) _ fun n' hn' =>
+      sumBound _ hL ha _ fun m' hm' => ?_
+    split
+    · exact hb p' hp' n hn m hm n' hn' m' hm' ‹_›
+    · rw [mul_zero]; exact ha
+  · have he : (N ^ ((delta + 1 / 100000) / 100) * ((N ^ (1 / 100000 : ℝ)) ^ 8 *
+        paramT N ^ 4) * N ^ (-(41 / 1000 : ℝ))) ≤ N ^ ((delta + 1 / 100000) / 100 - 1 / 2000) := by
+      simp only [paramT, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_add h0]
+      apply Real.rpow_le_rpow_of_exponent_le hN
+      push_cast
+      linarith
+    refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_left
+      (mul_le_mul_of_nonneg_left he (by positivity : 0 ≤ F * 4 ^ 4 * D)) hW)
+    dsimp only [A, B]
+    ring
+
+private theorem modScale {N : ℝ} {q : ℕ} (hN : 1 ≤ N) (hq : paramX N ≤ (q : ℝ))
+    {r : ℝ} (hr : 0 ≤ r) :
+    paramX N / (q : ℝ) ^ r ≤ N ^ ((99 / 200 : ℝ) * (1 - r)) := by
+  have h0 : 0 < N := by linarith
+  have hx : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  rw [Real.rpow_mul h0.le, ← paramX, Real.rpow_sub hx, Real.rpow_one]
+  exact div_le_div_of_nonneg_left hx.le (by positivity) (Real.rpow_le_rpow hx.le hq hr)
+
+private theorem gcdSmall {a : ℤ} (ha : a ≠ 0) (b : ℤ) :
+    ((Int.gcd a b : ℕ) : ℝ) ≤ |(a : ℝ)| := by
+  have h : Int.gcd a b ≤ a.natAbs := Nat.le_of_dvd (Int.natAbs_pos.mpr ha) (Nat.gcd_dvd_left _ _)
+  simpa only [Nat.cast_natAbs, Int.cast_abs] using
+    (show (Int.gcd a b : ℝ) ≤ (a.natAbs : ℝ) from Nat.cast_le.mpr h)
+
+private theorem offFactor {N K : ℝ} {q u : ℕ} {a b : ℤ} (hN : 1 ≤ N) (hq : paramX N ≤ (q : ℝ))
+    (hu : 1 ≤ u) (hu' : (u : ℝ) ≤ N ^ (1 / 100000 : ℝ)) (hK : 0 < K)
+    (ha : 0 < a) (hb : 0 < b) (hne : a ≠ b)
+    (ha' : |(a : ℝ)| ≤ K * paramT N) (hb' : |(b : ℝ)| ≤ K * paramT N)
+    {C : ℝ} (hC : 0 < C) :
+    paramX N * (C * ((q : ℝ) / (q0Val q u : ℝ)) ^ 2 *
+      ((((Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℕ) : ℝ) *
+        ((Int.gcd (b ^ 2) (q0Val q u : ℤ) : ℕ) : ℝ)) ^ (1 / 2 : ℝ) / (q : ℝ) ^ (5 / 4 : ℝ)) *
+      ((Int.gcd (a - b) (q : ℤ) : ℕ) : ℝ) ^ (1 / 4 : ℝ)) ≤
+      1 * (C * K ^ 2 * (2 * K) * N ^ (-(41 / 1000 : ℝ))) := by
+  have h0 : 0 < N := by linarith
+  have hx : 1 ≤ paramX N := Real.one_le_rpow hN (by norm_num)
+  have ht : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have hq1 : 1 ≤ q := by exact_mod_cast hx.trans hq
+  have hd (c : ℤ) (hc : 0 < c) (hc' : |(c : ℝ)| ≤ K * paramT N) :
+      (Int.gcd (c ^ 2) (q0Val q u : ℤ) : ℝ) ≤ (K * paramT N) ^ 2 := by
+    refine (gcdSmall (pow_ne_zero 2 hc.ne') _).trans ?_
+    rw [Int.cast_pow, abs_pow]
+    gcongr
+  have hg := Real.rpow_le_rpow (by positivity) (mul_le_mul (hd a ha ha') (hd b hb hb')
+    (by positivity) (by positivity)) (by norm_num : (0 : ℝ) ≤ 1 / 2)
+  rw [← sq, ← Real.rpow_natCast_mul (by positivity)] at hg
+  norm_num at hg
+  have hab : |(a : ℝ) - (b : ℝ)| ≤ 2 * (K * paramT N) :=
+    (abs_sub _ _).trans (by linarith)
+  have hg' := (gcdSmall (sub_ne_zero.mpr hne) q)
+  rw [Int.cast_sub] at hg'
+  have h1 : (1 : ℝ) ≤ (Int.gcd (a - b) (q : ℤ) : ℝ) := by
+    exact_mod_cast (Nat.gcd_pos_of_pos_right (a - b).natAbs (Int.natAbs_pos.mpr
+      (by exact_mod_cast (show q ≠ 0 by omega) : (q : ℤ) ≠ 0)))
+  have hv := (rpowSmall h1 (show (1 / 4 : ℝ) ≤ 1 by norm_num)).trans (hg'.trans hab)
+  have hu2 := (q_div_q0Val_le hq1 hu).trans (pow_le_pow_left₀ (Nat.cast_nonneg _) hu' 2)
+  refine le_trans (b := paramX N * (C * ((N ^ (1 / 100000 : ℝ)) ^ 2) ^ 2 *
+      ((K * paramT N) ^ 2 / (q : ℝ) ^ (5 / 4 : ℝ)) * (2 * (K * paramT N)))) ?_ ?_
+  · have hxp : 0 < paramX N := by linarith
+    gcongr
+  · have hr := modScale hN hq (show (0 : ℝ) ≤ 5 / 4 by norm_num)
+    have he : (N ^ (1 / 100000 : ℝ)) ^ 4 * paramT N ^ 3 *
+        (paramX N / (q : ℝ) ^ (5 / 4 : ℝ)) ≤ N ^ (-(41 / 1000 : ℝ)) := by
+      refine (mul_le_mul_of_nonneg_left hr (by positivity :
+        0 ≤ (N ^ (1 / 100000 : ℝ)) ^ 4 * paramT N ^ 3)).trans ?_
+      simp only [paramT, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_add h0]
+      exact Real.rpow_le_rpow_of_exponent_le hN (by norm_num)
+    rw [one_mul]
+    exact (le_of_eq (by ring)).trans (mul_le_mul_of_nonneg_left he (by positivity :
+      0 ≤ C * K ^ 2 * (2 * K)))
+
+end ArcEstimates
+
 /-- Paper: §9, Proposition 9.2, eq. (9.7), p. 49.
 Off-diagonal minor-arc bound: for any primitive positive null quadruple `v` (covering
 `swapCoord j v₀` for all `j : Fin 4`, Deviation: E-207) and any `P : CircleParams`, there exist
@@ -637,7 +1881,35 @@ theorem prop9_2 (v : Fin 4 → ℤ)
       ∀ Υ : Sec3.SmoothWeight, ∃ N₀ : ℕ, 1 ≤ N₀ ∧ ∀ N : ℕ, N₀ ≤ N →
         ∀ Q : ℝ, Sec3.paramX N ≤ Q → Q < Sec3.paramM N →
           IQNe v Υ P N Q ≤ C * (N : ℝ) * Sec3.paramT N ^ (2 * (Sec3.delta - 1)) * (N : ℝ) ^ (-η) := by
-  sorry
+  obtain ⟨K, hK, hsize⟩ := formSize v P
+  obtain ⟨C, hC, hs⟩ := SsumEff_bound_5_7
+  obtain ⟨F, hF, hf⟩ := familyEstimate v P (1 / 100000) (by norm_num)
+  let z := (Sec3.delta + 1 / 100000) / 100 - 1 / 2000
+  let D := C * K ^ 2 * (2 * K)
+  have hD : 0 < D := by dsimp [D]; positivity
+  refine finishArc v P (e := 1 / 100000) (z := z + 1 / 100000)
+    (by norm_num) (by dsimp [z]; linarith) (by norm_num) (fun _ h => (scaleU P h).2.2)
+    (offDiagPred v) (D := 2 * (F * 4 ^ 4 * D)) (by positivity) ?_
+  intro N hn Q hQ hM u hu p hp
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast hn
+  have hX : 1 ≤ Sec3.paramX N := Real.one_le_rpow hN (by norm_num)
+  have hw : (∑ _q ∈ Finset.Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, (1 : ℝ)) ≤
+      2 * Q * (N : ℝ) ^ (1 / 100000 : ℝ) := by
+    rw [Finset.sum_const, nsmul_eq_mul, mul_one]
+    exact (qCount (hX.trans hQ)).trans (le_mul_of_one_le_right
+      (by linarith) (Real.one_le_rpow hN (by norm_num)))
+  have hu' := (Finset.mem_Ico.mp hu).1
+  have hU := (Nat.lt_ceil.mp (Finset.mem_Ico.mp hu).2).le.trans (scaleU P hN).2.2
+  refine sumSlices hN hu' (by norm_num) (by positivity) hw (offDiagPred v) ?_
+  intro q hq
+  refine sliceBound hN hQ hM hF hD zero_le_one (hf _ hN) (offDiagPred v) ?_
+  intro p' hp' n _ m _ n' _ m' _ hne
+  have hv₁ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp)
+  have hv₂ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp')
+  obtain ⟨hq1, hqQ, _⟩ := denomBounds hN hQ hq
+  exact (mul_le_mul_of_nonneg_left (hs q u hq1 hu' _ _ hv₁ hv₂ n m n' m')
+    (by linarith : 0 ≤ Sec3.paramX N)).trans (offFactor hN (hQ.trans hqQ) hu' hU hK
+      hv₁.2.2.1 hv₂.2.2.1 (Ne.symm hne) (hsize _ hn p hp).1 (hsize _ hn p' hp').1 hC)
 
 /-- Paper: §9, eq. (9.11), p. 50.
 Exponent identity $X^{-1/8} T^{35/8} = N^{-29/1600}$ under eq. (3.1). -/
@@ -650,6 +1922,149 @@ theorem prop9_3_exponent {N : ℝ} (hN : 0 ≤ N) :
       ← Real.rpow_add hNpos]
     congr 1
     norm_num
+
+section DiagonalBounds
+
+open Sec3 Sec5b Finset
+
+private theorem multipleSum {Q : ℝ} (hQ : 1 ≤ Q) {d : ℕ} (hd : 0 < d) :
+    (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, if d ∣ q then (d : ℝ) else 0) ≤ 2 * Q := by
+  have hd' : (0 : ℝ) < d := by exact_mod_cast hd
+  let S := (Ico ⌈Q⌉₊ ⌈2 * Q⌉₊).filter (d ∣ ·)
+  have he (q : ℕ) (hq : q ∈ S) : d * (q / d) = q := Nat.mul_div_cancel' (mem_filter.mp hq).2
+  have hc : S.card ≤ (Ico 1 ⌈2 * Q / d⌉₊).card := by
+    refine card_le_card_of_injOn (fun q => q / d) ?_ ?_
+    · intro q hq
+      have h := mem_Ico.mp (mem_filter.mp hq).1
+      have hq1 : 1 ≤ q := by exact_mod_cast (hQ.trans ((Nat.le_ceil Q).trans (Nat.cast_le.mpr h.1)))
+      refine mem_Ico.mpr ⟨?_, Nat.lt_ceil.mpr ((lt_div_iff₀ hd').mpr ?_)⟩
+      · exact Nat.div_pos (Nat.le_of_dvd hq1 (mem_filter.mp hq).2) hd
+      · rw [mul_comm, ← Nat.cast_mul, he q hq]
+        exact Nat.lt_ceil.mp h.2
+    · intro q hq r hr heq
+      exact (he q hq).symm.trans ((congrArg (d * ·) heq).trans (he r hr))
+  have hct : ((Ico 1 ⌈2 * Q / d⌉₊).card : ℝ) ≤ 2 * Q / d := by
+    by_cases h : 1 ≤ 2 * Q / d
+    · exact uCount h
+    · have hle : ⌈2 * Q / d⌉₊ ≤ 1 := Nat.ceil_le.mpr (by push_cast; linarith)
+      rw [Nat.card_Ico, Nat.sub_eq_zero_of_le hle, Nat.cast_zero]
+      positivity
+  rw [← sum_filter, sum_const, nsmul_eq_mul]
+  exact (le_div_iff₀ hd').mp ((Nat.cast_le.mpr hc).trans hct)
+
+private noncomputable def divisorCost (K e : ℝ) :=
+  2 * PaperLib.Nat.divisorRpowBoundConst e * (K ^ 2) ^ e
+
+private theorem divisorCost_pos {K e : ℝ} (hK : 0 < K) (he : 0 < e) : 0 < divisorCost K e := by
+  have := PaperLib.Nat.divisorRpowBoundConst_pos he
+  rw [divisorCost]
+  positivity
+
+-- Sum first over divisors of a². Each divisor of the reduced denominator
+-- also divides q, and its weight cancels the spacing of those multiples.
+private theorem gcdAverage {N Q K e : ℝ} {a : ℤ} (hN : 1 ≤ N) (hQ : paramX N ≤ Q)
+    (he : 0 < e) (ha : 0 < a) (hs : |(a : ℝ)| ≤ K * paramT N) (u : ℕ) :
+    (∑ q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊, (Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℝ)) ≤
+      divisorCost K e * Q * N ^ e := by
+  let t := (a ^ 2).natAbs
+  have ht : t ≠ 0 := Int.natAbs_ne_zero.mpr (pow_ne_zero _ ha.ne')
+  have hq1 : 1 ≤ Q := (Real.one_le_rpow hN (by norm_num)).trans hQ
+  have h0 : 0 < N := by linarith
+  have hz : (t : ℝ) ≤ K ^ 2 * N := by
+    dsimp only [t]
+    rw [Nat.cast_natAbs, Int.cast_abs, Int.cast_pow, abs_pow]
+    refine (pow_le_pow_left₀ (abs_nonneg _) hs 2).trans ?_
+    rw [mul_pow, paramT, ← Real.rpow_mul_natCast h0.le]
+    exact mul_le_mul_of_nonneg_left (rpowSmall hN (by norm_num)) (sq_nonneg _)
+  have hdiv := PaperLib.Nat.card_divisors_le_divisorRpowBoundConst_mul_rpow he t
+  have hw := PaperLib.Nat.divisorRpowBoundConst_pos he
+  have hle (q : ℕ) (hq : q ∈ Ico ⌈Q⌉₊ ⌈2 * Q⌉₊) :
+      (Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℝ) ≤
+        ∑ d ∈ t.divisors, if d ∣ q then (d : ℝ) else 0 := by
+    rw [Int.gcd, Int.natAbs_natCast]
+    have hm : Nat.gcd t (q0Val q u) ∈ t.divisors := Nat.mem_divisors.mpr ⟨Nat.gcd_dvd_left _ _, ht⟩
+    have hd := (Nat.gcd_dvd_right t (q0Val q u)).trans (q0Val_dvd _ _ (denomBounds hN hQ hq).1)
+    refine le_trans ?_ (single_le_sum (f := fun d => if d ∣ q then (d : ℝ) else 0)
+      (fun _ _ => by split <;> positivity) hm)
+    simp only [hd, ↓reduceIte]
+    exact le_rfl
+  refine (sum_le_sum hle).trans ?_
+  rw [sum_comm]
+  refine (sumBound _ hdiv (by linarith : 0 ≤ 2 * Q) _
+    (fun d hd => multipleSum hq1 (Nat.pos_of_mem_divisors hd))).trans ?_
+  refine (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
+    (Real.rpow_le_rpow (Nat.cast_nonneg _) hz he.le) hw.le) (by linarith : 0 ≤ 2 * Q)).trans_eq ?_
+  rw [Real.mul_rpow (sq_nonneg _) h0.le, divisorCost]
+  ring
+
+private theorem effBox {u q L : ℕ} {m : ℤ} (hm : m ∈ symBox L) :
+    effM u q m ∈ symBox (2 * L) ∧ |(effM u q m : ℝ)| ≤ 2 * L := by
+  have he : effM u q m ∈ symBox (2 * L) := by
+    rw [mem_symBox_iff] at hm ⊢
+    rw [effM]
+    split <;> omega
+  refine ⟨he, ?_⟩
+  have hh := (abs_lt.mpr (mem_symBox_iff.mp he)).le
+  exact_mod_cast hh
+
+private theorem evalBound {K T : ℝ} {f : BinaryQuadForm} (hK : 0 < K) (hT : 0 < T)
+    (hf : |(f.A : ℝ)| ≤ K * T ∧ |(f.B : ℝ)| ≤ K * T ∧ |(f.C : ℝ)| ≤ K * T)
+    (u q : ℕ) {L : ℕ} {m n : ℤ} (hm : m ∈ symBox L) (hn : n ∈ symBox L) :
+    |(f.eval (effM u q m) (-n) : ℝ)| ≤ 9 * K * T * (L : ℝ) ^ 2 := by
+  have hm' := (effBox (u := u) (q := q) hm).2
+  have hn' : |(n : ℝ)| ≤ L := by exact_mod_cast (abs_lt.mpr (mem_symBox_iff.mp hn)).le
+  rw [BinaryQuadForm.eval]
+  push_cast
+  refine (abs_add_le _ _).trans ((add_le_add_left (abs_add_le _ _) _).trans ?_)
+  simp only [abs_mul, abs_pow, abs_neg, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+  obtain ⟨ha, hb, hc⟩ := hf
+  refine le_trans (b := K * T * (2 * (L : ℝ)) ^ 2 + 2 * (K * T) * (2 * L) * L +
+    K * T * (L : ℝ) ^ 2) ?_ (by ring_nf; exact le_rfl)
+  gcongr
+
+private theorem dualDiff {K T : ℝ} {a b : ℤ} {L : ℕ} (hK : 0 < K) (hT : 1 ≤ T)
+    (ha : |(a : ℝ)| ≤ 9 * K * T * (L : ℝ) ^ 2)
+    (hb : |(b : ℝ)| ≤ 9 * K * T * (L : ℝ) ^ 2) :
+    |((a - b : ℤ) : ℝ)| ^ (1 / 2 : ℝ) ≤ Real.sqrt (18 * K) * T * L := by
+  rw [← Real.sqrt_eq_rpow, Int.cast_sub, Real.sqrt_le_iff]
+  refine ⟨by positivity, (abs_sub _ _).trans ?_⟩
+  rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity)]
+  have ht : T ≤ T ^ 2 := by nlinarith
+  linarith [mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left ht
+    (by positivity : 0 ≤ 18 * K)) (by positivity : 0 ≤ (L : ℝ) ^ 2)]
+
+private theorem distinctFactor {N K C : ℝ} {q u L : ℕ} {a b : ℤ} (hN : 1 ≤ N)
+    (hq : paramX N ≤ (q : ℝ)) (hu : 1 ≤ u) (hu' : (u : ℝ) ≤ N ^ (1 / 100000 : ℝ))
+    (hL : (L : ℝ) ≤ 2 * (N ^ (1 / 100000 : ℝ)) ^ 2 * paramT N)
+    (hK : 0 < K) (hC : 0 < C)
+    (hd : |((a - b : ℤ) : ℝ)| ^ (1 / 2 : ℝ) ≤ Real.sqrt (18 * K) * paramT N * L)
+    {W : ℝ} (hW : 0 ≤ W) :
+    paramX N * (C * ((q : ℝ) / (q0Val q u : ℝ)) ^ 5 *
+      (W / (q : ℝ) ^ (9 / 8 : ℝ)) * |((a - b : ℤ) : ℝ)| ^ (1 / 2 : ℝ)) ≤
+      W * (C * Real.sqrt (18 * K) * 2 * N ^ (-(41 / 1000 : ℝ))) := by
+  have h0 : 0 < N := by linarith
+  have hx : 1 ≤ paramX N := Real.one_le_rpow hN (by norm_num)
+  have hxp : 0 < paramX N := by linarith
+  have ht : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have hq1 : 1 ≤ q := by exact_mod_cast hx.trans hq
+  have hu2 := (q_div_q0Val_le hq1 hu).trans (pow_le_pow_left₀ (Nat.cast_nonneg _) hu' 2)
+  have hv := hd.trans (mul_le_mul_of_nonneg_left hL (by positivity))
+  refine le_trans (b := paramX N * (C * ((N ^ (1 / 100000 : ℝ)) ^ 2) ^ 5 *
+    (W / (q : ℝ) ^ (9 / 8 : ℝ)) * (Real.sqrt (18 * K) * paramT N *
+    (2 * (N ^ (1 / 100000 : ℝ)) ^ 2 * paramT N)))) ?_ ?_
+  · gcongr
+  have hr := modScale hN hq (show (0 : ℝ) ≤ 9 / 8 by norm_num)
+  have he : (N ^ (1 / 100000 : ℝ)) ^ 12 * paramT N ^ 2 *
+      (paramX N / (q : ℝ) ^ (9 / 8 : ℝ)) ≤ N ^ (-(41 / 1000 : ℝ)) := by
+    refine (mul_le_mul_of_nonneg_left hr (by positivity :
+      0 ≤ (N ^ (1 / 100000 : ℝ)) ^ 12 * paramT N ^ 2)).trans ?_
+    simp only [paramT, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_add h0]
+    exact Real.rpow_le_rpow_of_exponent_le hN (by norm_num)
+  refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_left
+    (mul_le_mul_of_nonneg_left he (by positivity : 0 ≤ C * Real.sqrt (18 * K) * 2)) hW)
+  ring
+
+end DiagonalBounds
 
 /-- Paper: §9, Proposition 9.3, eq. (9.10), p. 50.
 Diagonal distinct-dual minor-arc bound: for any primitive positive null quadruple `v`
@@ -667,7 +2082,183 @@ theorem prop9_3 (v : Fin 4 → ℤ)
         ∀ Q : ℝ, Sec3.paramX N ≤ Q → Q < Sec3.paramM N →
           IQEqNe v Υ P N Q ≤
             C * (N : ℝ) * Sec3.paramT N ^ (2 * (Sec3.delta - 1)) * (N : ℝ) ^ (-η) := by
-  sorry
+  obtain ⟨K, hK, hsize⟩ := formSize v P
+  obtain ⟨C, hC, hs⟩ := SsumEff_bound_5_9
+  obtain ⟨F, hF, hf⟩ := familyEstimate v P (1 / 100000) (by norm_num)
+  let z := (Sec3.delta + 1 / 100000) / 100 - 1 / 2000
+  let D := C * Real.sqrt (18 * K) * 2
+  have hD : 0 < D := by dsimp [D]; positivity
+  have he : (0 : ℝ) < 1 / 100000 := by norm_num
+  have hd := divisorCost_pos hK he
+  refine finishArc v P (z := z + 1 / 100000) he (by dsimp [z]; linarith)
+    (by norm_num) (fun _ h => (scaleU P h).2.2) (dualNePred v)
+    (D := divisorCost K (1 / 100000) * (F * 4 ^ 4 * D)) (by positivity) ?_
+  intro N hn Q hQ hM u hu p hp
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast hn
+  have hX : 1 ≤ Sec3.paramX N := Real.one_le_rpow hN (by norm_num)
+  have hT : 1 ≤ Sec3.paramT N := Real.one_le_rpow hN (by norm_num)
+  have ht : 0 < Sec3.paramT N := by linarith
+  have hv₁ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp)
+  have hw := gcdAverage hN hQ he hv₁.2.2.1 (hsize _ hn p hp).1 u
+  have hu' := (Finset.mem_Ico.mp hu).1
+  have hU := (Nat.lt_ceil.mp (Finset.mem_Ico.mp hu).2).le.trans (scaleU P hN).2.2
+  have hL := (boxSize hN he (scaleU P hN).2.2 hQ hM).2.2
+  refine sumSlices hN hu' hd (by positivity) hw (dualNePred v) ?_
+  intro q hq
+  refine sliceBound hN hQ hM hF hD (Nat.cast_nonneg _) (hf _ hN) (dualNePred v) ?_
+  intro p' hp' n hn' m hm n' hn'' m' hm' hne
+  have hv₂ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp')
+  obtain ⟨hq1, hqQ, _⟩ := denomBounds hN hQ hq
+  have ha := evalBound hK ht (hsize _ hn p hp).2 u (q0Val q u) hm hn'
+  have hb := evalBound hK ht (hsize _ hn p' hp').2 u (q0Val q u) hm' hn''
+  exact (mul_le_mul_of_nonneg_left (hs q u hq1 hu' _ _ hv₁ hv₂ hne.1.symm n m n' m' hne.2)
+    (by linarith : 0 ≤ Sec3.paramX N)).trans (distinctFactor hN (hQ.trans hqQ) hu' hU hL hK hC
+      (dualDiff hK hT ha hb) (Nat.cast_nonneg _))
+
+section MatchingDual
+
+open Sec3 Sec5b Finset
+open scoped Classical
+
+private theorem doubleBox {L : ℕ} {n : ℤ} (hn : n ∈ symBox L) : n ∈ symBox (2 * L) := by
+  rw [mem_symBox_iff] at hn ⊢
+  omega
+
+private theorem effInjective (u d : ℕ) : Function.Injective (effM u d) := by
+  intro a b hab
+  simp only [effM] at hab
+  split at hab <;> omega
+
+-- In the odd-odd case the image consists only of even first coordinates.
+-- Both parities give injections into the same matching-form count.
+private theorem matchCount (v : Fin 4 → ℤ) (P : CircleParams) (N : ℝ) (L u q : ℕ)
+    (p : Gamma × Gamma) {B : ℝ} (hB : 0 ≤ B)
+    (hb : ∀ p' ∈ familyPairs v P N, ∀ n m n' m' : ℤ, dualEqPred v u q p p' n m n' m' →
+      ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ ≤ B) :
+    sliceSum v P N L u q p (dualEqPred v) ≤
+      ((hits v (familyPairs v P N) p (2 * L)).card : ℝ) * B := by
+  let A := familyPairs v P N ×ˢ quad (symBox L)
+  let pred := fun z : (Gamma × Gamma) × (ℤ × ℤ) × ℤ × ℤ =>
+    dualEqPred v u q p z.1 z.2.1.1 z.2.1.2 z.2.2.1 z.2.2.2
+  let f := fun z : (Gamma × Gamma) × (ℤ × ℤ) × ℤ × ℤ =>
+    ‖SsumEff q u (tag v p) (tag v z.1) z.2.1.1 z.2.1.2 z.2.2.1 z.2.2.2‖
+  let φ := fun z : (Gamma × Gamma) × (ℤ × ℤ) × ℤ × ℤ =>
+    (z.1, (effM u (q0Val q u) z.2.1.2, z.2.1.1), (effM u (q0Val q u) z.2.2.2, z.2.2.1))
+  have hc : (A.filter pred).card ≤ (hits v (familyPairs v P N) p (2 * L)).card := by
+    refine card_le_card_of_injOn φ ?_ ?_
+    · rintro ⟨p', ⟨n, m⟩, n', m'⟩ hz
+      have hx := mem_filter.mp (mem_coe.mp hz)
+      simp only [A, mem_product, quad, pred, dualEqPred] at hx
+      obtain ⟨⟨hp', ⟨hn, hm⟩, hn', hm'⟩, hs, he⟩ := hx
+      simp only [mem_coe, hits, mem_filter, mem_product, φ]
+      refine ⟨⟨hp', ⟨(effBox hm).1, doubleBox hn⟩, (effBox hm').1, doubleBox hn'⟩, hs, ?_⟩
+      rw [ShiftedQuadForm.eval, ShiftedQuadForm.eval, hs, he]
+    · rintro ⟨r, ⟨n, m⟩, n', m'⟩ _ ⟨s, ⟨i, j⟩, i', j'⟩ _ he
+      simp only [φ, Prod.mk.injEq, (effInjective u (q0Val q u)).eq_iff] at he
+      exact Prod.ext he.1 (Prod.ext (Prod.ext he.2.1.2 he.2.1.1) (Prod.ext he.2.2.2 he.2.2.1))
+  have he : sliceSum v P N L u q p (dualEqPred v) = ∑ z ∈ A.filter pred, f z := by
+    simp only [sum_filter, A, quad, sum_product, f, pred, sliceSum]
+  rw [he]
+  exact sumBound _ (Nat.cast_le.mpr hc) hB _ fun z hz =>
+    hb _ (mem_product.mp (mem_filter.mp hz).1).1 _ _ _ _ (mem_filter.mp hz).2
+
+private theorem matchFactor {N Q e C : ℝ} {u q : ℕ} {a b : ℤ} (hN : 1 ≤ N)
+    (hQ : paramX N ≤ Q) (hq : Q ≤ (q : ℝ)) (hu : 1 ≤ u)
+    (hu' : (u : ℝ) ^ 4 ≤ N ^ (e / 2)) (hC : 0 < C) (hab : b = a) :
+    C * ((q : ℝ) / (q0Val q u : ℝ)) ^ 2 *
+      ((((Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℕ) : ℝ) *
+        ((Int.gcd (b ^ 2) (q0Val q u : ℤ) : ℕ) : ℝ)) ^ (1 / 2 : ℝ) / (q : ℝ) ^ (5 / 4 : ℝ)) *
+      ((Int.gcd (a - b) (q : ℤ) : ℕ) : ℝ) ^ (1 / 4 : ℝ) ≤
+      C * N ^ (e / 2) * (Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℝ) / Q := by
+  have hQ1 : 1 ≤ Q := (Real.one_le_rpow hN (by norm_num)).trans hQ
+  have hq1 : 1 ≤ q := by exact_mod_cast hQ1.trans hq
+  have hq0 : (0 : ℝ) < q := by exact_mod_cast hq1
+  have hQ0 : 0 < Q := by linarith
+  have hu2 : ((q : ℝ) / (q0Val q u : ℝ)) ^ 2 ≤ N ^ (e / 2) := by
+    refine (pow_le_pow_left₀ (by positivity) (q_div_q0Val_le hq1 hu) 2).trans ?_
+    rw [← pow_mul]; exact hu'
+  rw [hab, sub_self, Int.gcd_zero_left, Int.natAbs_natCast, ← sq, ← Real.sqrt_eq_rpow,
+    Real.sqrt_sq (by positivity), show (5 / 4 : ℝ) = 1 + 1 / 4 by norm_num,
+    Real.rpow_add hq0, Real.rpow_one]
+  have hr : 0 < (q : ℝ) ^ (1 / 4 : ℝ) := by positivity
+  refine le_trans (b := C * ((q : ℝ) / (q0Val q u : ℝ)) ^ 2 *
+    (Int.gcd (a ^ 2) (q0Val q u : ℤ) : ℝ) / q) (le_of_eq ?_) ?_
+  · field_simp
+  · have h0 : 0 < N := by linarith
+    gcongr
+
+-- Use both M ≪ N^(2e) Q/X and M ≪ N^(2e) T for the doubled cutoff.
+-- This preserves the factor Q/X in the matching count, even near Q = X.
+private theorem hitScale {N Q e : ℝ} {M : ℕ} (hN : 1 ≤ N) (he : 0 < e) (he' : e ≤ 1 / 1000)
+    (h₁ : (M : ℝ) ≤ 4 * (N ^ e) ^ 2 * (Q / paramX N))
+    (h₂ : (M : ℝ) ≤ 4 * (N ^ e) ^ 2 * paramT N) :
+    (paramT N * M) ^ e * ((M : ℝ) ^ 2 + paramT N * M) ≤
+      4 ^ e * 20 * N ^ (5 * e) * paramT N * (Q / paramX N) := by
+  have h0 : 0 < N := by linarith
+  have ht : 0 < paramT N := Real.rpow_pos_of_pos h0 _
+  have h1 := Real.one_le_rpow hN he.le
+  have h3 : 0 ≤ Q / paramX N := by
+    by_contra! h
+    have := mul_neg_of_pos_of_neg (by positivity : 0 < 4 * (N ^ e) ^ 2) h
+    linarith [Nat.cast_nonneg (α := ℝ) M]
+  have htM : paramT N * M ≤ 4 * N := by
+    refine (mul_le_mul_of_nonneg_left h₂ ht.le).trans ?_
+    rw [show paramT N * (4 * (N ^ e) ^ 2 * paramT N) = 4 * ((N ^ e) ^ 2 * paramT N ^ 2) by ring,
+      paramT, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_mul_natCast h0.le, ← Real.rpow_add h0]
+    exact mul_le_mul_of_nonneg_left (rpowSmall hN (by push_cast; linarith)) (by norm_num)
+  have hsq : (M : ℝ) ^ 2 + paramT N * M ≤
+      20 * (N ^ e) ^ 4 * paramT N * (Q / paramX N) := by
+    have h4 : (N ^ e) ^ 2 ≤ (N ^ e) ^ 4 := pow_le_pow_right₀ h1 (by norm_num)
+    have hle := mul_le_mul_of_nonneg_left (h₁.trans (mul_le_mul_of_nonneg_right
+      (mul_le_mul_of_nonneg_left h4 (by norm_num : (0 : ℝ) ≤ 4)) h3)) ht.le
+    linarith [mul_le_mul h₁ h₂ (Nat.cast_nonneg _) (by positivity)]
+  refine (mul_le_mul (Real.rpow_le_rpow (by positivity) htM he.le) hsq
+    (by positivity) (by positivity)).trans_eq ?_
+  rw [Real.mul_rpow (by norm_num) h0.le, show 5 * e = e * ↑(5 : ℕ) by push_cast; ring,
+    Real.rpow_mul_natCast h0.le]
+  ring
+
+private theorem hitEstimate (v : Fin 4 → ℤ)
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
+    (P : CircleParams) {e : ℝ} (he : 0 < e) (he' : e ≤ 1 / 1000) :
+    ∃ D : ℝ, 0 < D ∧ ∀ N : ℝ, 1 ≤ N → P.U N ≤ N ^ e →
+      ∀ Q : ℝ, paramX N ≤ Q → Q < paramM N → ∀ p ∈ familyPairs v P N,
+        ((hits v (familyPairs v P N) p (2 * boxCutoff e P N Q)).card : ℝ) ≤
+          D * N ^ (5 * e) * paramT N * (Q / paramX N) := by
+  obtain ⟨C, hC, h⟩ := prop5_14_pairs_of_cone v hv P.C e he
+  refine ⟨C * (4 ^ e * 20), by positivity, fun N hN hU Q hQ hM p hp => ?_⟩
+  obtain ⟨h1, h2, h3⟩ := boxSize hN he hU hQ hM
+  have hh := h (P.T₁ N) (familyPairs v P N) (fun _ ha => mem_familyPairs.mp ha)
+    p hp (2 * boxCutoff e P N Q) (by omega)
+  rw [show P.T₁ N * P.T₁ N ^ P.C = paramT N from P.T₁_mul_T₂ (zero_le_one.trans hN)] at hh
+  have twice {L : ℕ} {Y : ℝ} (hl : (L : ℝ) ≤ 2 * (N ^ e) ^ 2 * Y) :
+      ((2 * L : ℕ) : ℝ) ≤ 4 * (N ^ e) ^ 2 * Y := by
+    rw [Nat.cast_mul, Nat.cast_ofNat]
+    exact (mul_le_mul_of_nonneg_left hl (by norm_num : (0 : ℝ) ≤ 2)).trans_eq (by ring)
+  have hscale := hitScale hN he he' (twice h2) (twice h3)
+  rw [mul_assoc C] at hh
+  exact hh.trans ((mul_le_mul_of_nonneg_left hscale hC.le).trans_eq (by ring))
+
+private theorem matchSlice {v : Fin 4 → ℤ} {P : CircleParams} {N Q e D C : ℝ}
+    {u q : ℕ} {p : Gamma × Gamma} (hN : 1 ≤ N)
+    (hQ : paramX N ≤ Q) (hD : 0 < D) (hC : 0 < C)
+    (hc : ((hits v (familyPairs v P N) p (2 * boxCutoff e P N Q)).card : ℝ) ≤
+      D * N ^ (5 * e) * paramT N * (Q / paramX N))
+    {W : ℝ} (hW : 0 ≤ W)
+    (hs : ∀ p' ∈ familyPairs v P N, ∀ n m n' m' : ℤ, dualEqPred v u q p p' n m n' m' →
+      ‖SsumEff q u (tag v p) (tag v p') n m n' m'‖ ≤ C * N ^ (e / 2) * W / Q) :
+    paramX N * sliceSum v P N (boxCutoff e P N Q) u q p (dualEqPred v) ≤
+      W * (C * D * N ^ (5 * e + 1 / 100 + e / 2)) := by
+  have h0 : 0 < N := by linarith
+  have hx : 0 < paramX N := Real.rpow_pos_of_pos h0 _
+  have hq := hx.trans_le hQ
+  have hb : 0 ≤ C * N ^ (e / 2) * W / Q := by positivity
+  have h := matchCount v P N (boxCutoff e P N Q) u q p hb hs
+  refine (mul_le_mul_of_nonneg_left (h.trans (mul_le_mul_of_nonneg_right hc hb)) hx.le).trans_eq ?_
+  rw [Real.rpow_add h0, Real.rpow_add h0, paramT]
+  field_simp
+
+end MatchingDual
 
 /-- Paper: §9, Proposition 9.4, eq. (9.12), p. 51.
 Diagonal matching-dual minor-arc bound: for any primitive positive null quadruple `v`
@@ -685,7 +2276,39 @@ theorem prop9_4 (v : Fin 4 → ℤ)
         ∀ Q : ℝ, Sec3.paramX N ≤ Q → Q < Sec3.paramM N →
           IQEqEq v Υ P N Q ≤
             C * (N : ℝ) * Sec3.paramT N ^ (2 * (Sec3.delta - 1)) * (N : ℝ) ^ (-η) := by
-  sorry
+  let e := (Sec3.delta - 1) / 1000
+  have he : 0 < e := by dsimp [e]; linarith [Sec3.one_lt_delta]
+  have he' : e ≤ 1 / 1000 := by dsimp [e]; linarith [Sec3.delta_lt_two]
+  have hub : ∀ N : ℝ, 1 ≤ N → P.U N ≤ N ^ e := by
+    intro N hN
+    exact (scaleU P hN).2.1.trans (Real.rpow_le_rpow_of_exponent_le hN
+      (by dsimp [e]; linarith [Sec3.one_lt_delta]))
+  obtain ⟨K, hK, hsize⟩ := formSize v P
+  obtain ⟨C, hC, hs⟩ := SsumEff_bound_5_7
+  obtain ⟨D, hD, hits⟩ := hitEstimate v hv P he he'
+  have hd := divisorCost_pos hK he
+  let z := 5 * e + 1 / 100 + e / 2
+  refine finishArc v P (z := z + e) he (by dsimp [z, e]; linarith [Sec3.one_lt_delta])
+    (by linarith) hub (dualEqPred v) (D := divisorCost K e * (C * D)) (by positivity) ?_
+  intro N hn Q hQ hM u hu p hp
+  have hN : (1 : ℝ) ≤ N := by exact_mod_cast hn
+  have hv₁ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp)
+  have hw := gcdAverage hN hQ he hv₁.2.2.1 (hsize _ hn p hp).1 u
+  have hu' := (Finset.mem_Ico.mp hu).1
+  have hu4 : (u : ℝ) ^ 4 ≤ (N : ℝ) ^ (e / 2) := by
+    have hU := (Nat.lt_ceil.mp (Finset.mem_Ico.mp hu).2).le.trans (scaleU P hN).2.1
+    refine (pow_le_pow_left₀ (Nat.cast_nonneg _) hU 4).trans ?_
+    rw [← Real.rpow_mul_natCast (Nat.cast_nonneg N)]
+    apply Real.rpow_le_rpow_of_exponent_le hN
+    dsimp [e]
+    linarith [Sec3.one_lt_delta]
+  refine sumSlices hN hu' hd (by positivity) hw (dualEqPred v) ?_
+  intro q hq
+  refine matchSlice hN hQ hD hC (hits _ hN (hub _ hN) Q hQ hM p hp) (Nat.cast_nonneg _) ?_
+  intro p' hp' n m n' m' heq
+  have hv₂ := occurs_valid_of_cone hv (Sec3.mem_familyPairs.mp hp')
+  obtain ⟨hq1, hqQ, _⟩ := denomBounds hN hQ hq
+  exact (hs q u hq1 hu' _ _ hv₁ hv₂ n m n' m').trans (matchFactor hN hQ hqQ hu' hu4 hC heq.1)
 
 /-! ### 4. Theorem 9.5 (p. 51) — proved directly from Propositions 9.2–9.4 -/
 
