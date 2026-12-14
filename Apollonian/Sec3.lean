@@ -4,6 +4,11 @@ public import Apollonian.Sec3a
 public import Apollonian.Sec3b
 public import Apollonian.Sec3c
 import Apollonian.Sec3_Imports
+import Apollonian.Sec5a
+import Apollonian.Sec6
+import Apollonian.Sec7
+import Apollonian.Sec8
+import Apollonian.Sec9
 
 /-!
 # Section 3: Setup and Outline of the Proof (`Apollonian.Sec3`)
@@ -46,6 +51,63 @@ public section
 
 namespace Apollonian.Sec3
 
+section ByArcsHelpers
+
+private theorem dyadicScales_card_le (P : CircleParams) {ε : ℝ} (hε : 0 < ε)
+    {N : ℕ} (hN : 1 ≤ N) :
+    ((dyadicScales P (N : ℝ)).card : ℝ) ≤ (1 / ((2 : ℝ) ^ ε - 1) + 1) * (N : ℝ) ^ ε := by
+  have h1N : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hNpos : (0 : ℝ) < (N : ℝ) := lt_of_lt_of_le zero_lt_one h1N
+  have h1T : (1 : ℝ) ≤ paramT (N : ℝ) := by
+    unfold paramT
+    exact Real.one_le_rpow h1N (by norm_num)
+  have h1Q0 : (1 : ℝ) ≤ P.Q₀ (N : ℝ) := by
+    unfold CircleParams.Q₀
+    exact Real.one_le_rpow h1T (by linarith [P.Θ₁_lt_delta])
+  have hM_le_N : paramM (N : ℝ) ≤ (N : ℝ) := by
+    unfold paramM paramX paramT
+    rw [← Real.rpow_add hNpos]
+    calc (N : ℝ) ^ ((99 : ℝ) / 200 + (1 : ℝ) / 100)
+        ≤ (N : ℝ) ^ (1 : ℝ) := Real.rpow_le_rpow_of_exponent_le h1N (by norm_num)
+      _ = (N : ℝ) := Real.rpow_one _
+  set r : ℝ := (2 : ℝ) ^ ε - 1
+  have hr_pos : 0 < r := sub_pos.mpr (Real.one_lt_rpow (by norm_num) hε)
+  have hsub : dyadicScales P (N : ℝ) ⊆ Finset.range ⌈(N : ℝ) ^ ε / r⌉₊ := by
+    intro k hk
+    rw [dyadicScales, Finset.mem_filter] at hk
+    have h2k_lt : (2 : ℝ) ^ k < (N : ℝ) := by
+      have h1 : (2 : ℝ) ^ k ≤ P.Q₀ (N : ℝ) * (2 : ℝ) ^ k :=
+        le_mul_of_one_le_left (by positivity) h1Q0
+      exact lt_of_le_of_lt h1 (lt_of_lt_of_le hk.2 hM_le_N)
+    have h2k_rpow : ((2 : ℝ) ^ ε) ^ k < (N : ℝ) ^ ε := by
+      have heq : ((2 : ℝ) ^ ε) ^ k = ((2 : ℝ) ^ k) ^ ε := by
+        rw [← Real.rpow_natCast ((2 : ℝ) ^ ε) k, ← Real.rpow_mul (by norm_num),
+          mul_comm, Real.rpow_mul (by norm_num), Real.rpow_natCast]
+      rw [heq]
+      exact Real.rpow_lt_rpow (by positivity) h2k_lt hε
+    have hbern : 1 + (k : ℝ) * r ≤ ((2 : ℝ) ^ ε) ^ k := by
+      have h1r : 1 + r = (2 : ℝ) ^ ε := by dsimp only [r]; ring
+      rw [← h1r]
+      exact one_add_mul_le_pow (by linarith : (-2 : ℝ) ≤ r) k
+    have hkr : (k : ℝ) < (N : ℝ) ^ ε / r :=
+      (lt_div_iff₀ hr_pos).mpr (by linarith)
+    have hk_lt_ceil : (k : ℝ) < (⌈(N : ℝ) ^ ε / r⌉₊ : ℝ) :=
+      lt_of_lt_of_le hkr (Nat.le_ceil _)
+    rw [Finset.mem_range]
+    exact_mod_cast hk_lt_ceil
+  have hcard : (dyadicScales P (N : ℝ)).card ≤ ⌈(N : ℝ) ^ ε / r⌉₊ := by
+    simpa only [Finset.card_range] using Finset.card_le_card hsub
+  have hceil_le : (⌈(N : ℝ) ^ ε / r⌉₊ : ℝ) ≤ (N : ℝ) ^ ε / r + 1 :=
+    le_of_lt (Nat.ceil_lt_add_one (by positivity))
+  have h1N_eps : (1 : ℝ) ≤ (N : ℝ) ^ ε := Real.one_le_rpow h1N hε.le
+  calc ((dyadicScales P (N : ℝ)).card : ℝ)
+      ≤ (⌈(N : ℝ) ^ ε / r⌉₊ : ℝ) := by exact_mod_cast hcard
+    _ ≤ (N : ℝ) ^ ε / r + 1 := hceil_le
+    _ ≤ (N : ℝ) ^ ε / r + (N : ℝ) ^ ε := by linarith
+    _ = (1 / r + 1) * (N : ℝ) ^ ε := by ring
+
+end ByArcsHelpers
+
 /-- Paper: §3.3, eqs. (3.19)–(3.20), p. 15; §5.1, eqs. (5.3), (5.11)–(5.12), (5.22)–(5.23),
 pp. 21–27; §§6–9, pp. 37–51.
 There exists a single group-level exponent package `P : CircleParams` witnessing the §5.1
@@ -62,7 +124,142 @@ theorem by_arcs :
       ∀ v, IsPrimitiveRootQuadruple v → ∀ j : Fin 4,
         let w := swapCoord j v
         ∃ s, arcBounds P w (e4Admissible w) s := by
-  sorry
+  obtain ⟨P, hP, -, -, -, hgap⟩ := Sec6.choose_exponents Sec5a.sec5Params Sec5a.sec5Params_chosen
+  refine ⟨P, hP, fun v hv j => ?_⟩
+  dsimp only
+  set w : Fin 4 → ℤ := swapCoord j v
+  refine ⟨Sec6.singularSeries w, ?_⟩
+  obtain ⟨hser, η_maj, c, C, hη_maj, hc, hC, hmaj⟩ := Sec6.major_arc_bound v hv j P hP hgap
+  obtain ⟨C_p, hC_p, hparseval⟩ := parseval_ENU_le w P
+  obtain ⟨η_7, C_7, hη_7, hC_7, h7⟩ :=
+    Sec7.theorem_7_3 (Sec9.isPosPrimNull_swapCoord v hv j) P
+  obtain ⟨η_8, hη_8, C_8, hC_8, h8⟩ := Sec8.theorem_8_5 v hv j P hP
+  obtain ⟨η_9, hη_9, C_9, hC_9, h9⟩ := Sec9.theorem9_5_swapCoord v hv j P
+  set η_min : ℝ := min η_7 (min η_8 η_9)
+  have hη_min : 0 < η_min := lt_min hη_7 (lt_min hη_8 hη_9)
+  set ε : ℝ := η_min / 2
+  have hε : 0 < ε := half_pos hη_min
+  set η : ℝ := min η_maj ε
+  have hη : 0 < η := lt_min hη_maj hε
+  set K_log : ℝ := 1 / ((2 : ℝ) ^ ε - 1) + 1
+  have hr_pos : 0 < (2 : ℝ) ^ ε - 1 := sub_pos.mpr (Real.one_lt_rpow (by norm_num) hε)
+  have hK_log : 0 < K_log := by dsimp only [K_log]; positivity
+  set C_89 : ℝ := max C_8 C_9
+  have hC_89 : 0 < C_89 := lt_of_lt_of_le hC_8 (le_max_left _ _)
+  set D : ℝ := C_p * (C_7 + K_log * C_89)
+  have hD : 0 < D := by dsimp only [D]; positivity
+  refine ⟨hser, η, c, C, D, hη, hc, hC, hD, fun Υ => ?_⟩
+  obtain ⟨N_maj, hN_maj1, hNmaj⟩ := hmaj Υ
+  obtain ⟨N_p, hN_p1, hNp⟩ := hparseval Υ
+  obtain ⟨N_7, hN_71, hN7⟩ := h7 Υ
+  obtain ⟨N_8, hN_81, hN8⟩ := h8 Υ
+  obtain ⟨N_9, hN_91, hN9⟩ := h9 Υ
+  set N₀ : ℕ := max N_maj (max N_p (max N_7 (max N_8 N_9)))
+  have hN₀1 : 1 ≤ N₀ := le_trans hN_maj1 (le_max_left _ _)
+  refine ⟨N₀, hN₀1, fun N hN => ?_⟩
+  have h1N_nat : 1 ≤ N := le_trans hN₀1 hN
+  have h1N : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast h1N_nat
+  have hNpos : (0 : ℝ) < (N : ℝ) := lt_of_lt_of_le zero_lt_one h1N
+  have hNmaj_le : N_maj ≤ N := le_trans (le_max_left _ _) hN
+  have hNp_le : N_p ≤ N := le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hN
+  have hN7_le : N_7 ≤ N :=
+    le_trans (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))) hN
+  have hN8_le : N_8 ≤ N :=
+    le_trans
+      (le_trans (le_max_left _ _)
+        (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))) hN
+  have hN9_le : N_9 ≤ N :=
+    le_trans
+      (le_trans (le_max_right _ _)
+        (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))) hN
+  constructor
+  · have hlow := hNmaj N hNmaj_le
+    have hpow : (N : ℝ) ^ (1 - η_maj) ≤ (N : ℝ) ^ (1 - η) :=
+      Real.rpow_le_rpow_of_exponent_le h1N (sub_le_sub_left (min_le_left _ _) 1)
+    exact le_trans hlow (mul_le_mul_of_nonneg_left hpow hC.le)
+  · intro B _hB
+    set S_scale : ℝ := (N : ℝ) * paramT (N : ℝ) ^ (2 * (delta - 1))
+    have hS_nonneg : 0 ≤ S_scale := by
+      dsimp only [S_scale]; unfold paramT; positivity
+    have hparseval_B : ∑ n ∈ B, ‖ENU w Υ P (N : ℝ) n‖ ^ 2 ≤
+        ∫ θ in (0 : ℝ)..1, (1 - majorWeight P (N : ℝ) θ) ^ 2 * ‖RNU_hat w Υ P (N : ℝ) θ‖ ^ 2 :=
+      sum_le_hasSum B (fun _ _ => sq_nonneg _) (hasSum_norm_sq_ENU w Υ P hNpos)
+    have hη_le_ε : η ≤ ε := min_le_right _ _
+    have hη_le_half : η ≤ η_min / 2 := hη_le_ε
+    have hη_le_7 : η ≤ η_7 :=
+      le_trans hη_le_half (le_trans (by linarith) (min_le_left η_7 (min η_8 η_9)))
+    have hIQ0_bound : IQ0K0 w Υ P (N : ℝ) + IQ0 w Υ P (N : ℝ) ≤
+        C_7 * S_scale * (N : ℝ) ^ (-η) := by
+      have h7N := hN7 N hN7_le
+      have hpow7 : (N : ℝ) ^ (-η_7) ≤ (N : ℝ) ^ (-η) :=
+        Real.rpow_le_rpow_of_exponent_le h1N (neg_le_neg hη_le_7)
+      calc IQ0K0 w Υ P (N : ℝ) + IQ0 w Υ P (N : ℝ)
+          ≤ C_7 * S_scale * (N : ℝ) ^ (-η_7) := by
+            dsimp only [S_scale]; linarith
+        _ ≤ C_7 * S_scale * (N : ℝ) ^ (-η) :=
+            mul_le_mul_of_nonneg_left hpow7 (mul_nonneg hC_7.le hS_nonneg)
+    have hIQ_term : ∀ k ∈ dyadicScales P (N : ℝ),
+        IQ w Υ P (N : ℝ) (P.Q₀ (N : ℝ) * 2 ^ k) ≤ C_89 * S_scale * (N : ℝ) ^ (-η_min) := by
+      intro k hk
+      rw [dyadicScales, Finset.mem_filter] at hk
+      set Q : ℝ := P.Q₀ (N : ℝ) * 2 ^ k
+      have hQ0_nonneg : 0 ≤ P.Q₀ (N : ℝ) := by
+        unfold CircleParams.Q₀ paramT; positivity
+      have hQ0_le : P.Q₀ (N : ℝ) ≤ Q :=
+        le_mul_of_one_le_right hQ0_nonneg (one_le_pow₀ (by norm_num : (1 : ℝ) ≤ 2))
+      have hQM : Q < paramM (N : ℝ) := hk.2
+      rcases lt_or_ge Q (paramX (N : ℝ)) with hQX | hXQ
+      · have h8N := hN8 N hN8_le Q hQ0_le hQX
+        have hpow8 : (N : ℝ) ^ (-η_8) ≤ (N : ℝ) ^ (-η_min) :=
+          Real.rpow_le_rpow_of_exponent_le h1N
+            (neg_le_neg (le_trans (min_le_right _ _) (min_le_left _ _)))
+        calc IQ w Υ P (N : ℝ) Q
+            ≤ C_8 * S_scale * (N : ℝ) ^ (-η_8) := by
+              dsimp only [S_scale]; linarith
+          _ ≤ C_89 * S_scale * (N : ℝ) ^ (-η_8) :=
+              mul_le_mul_of_nonneg_right
+                (mul_le_mul_of_nonneg_right (le_max_left _ _) hS_nonneg) (by positivity)
+          _ ≤ C_89 * S_scale * (N : ℝ) ^ (-η_min) :=
+              mul_le_mul_of_nonneg_left hpow8 (mul_nonneg hC_89.le hS_nonneg)
+      · have h9N := hN9 N hN9_le Q hXQ hQM
+        have hpow9 : (N : ℝ) ^ (-η_9) ≤ (N : ℝ) ^ (-η_min) :=
+          Real.rpow_le_rpow_of_exponent_le h1N
+            (neg_le_neg (le_trans (min_le_right _ _) (min_le_right _ _)))
+        calc IQ w Υ P (N : ℝ) Q
+            ≤ C_9 * S_scale * (N : ℝ) ^ (-η_9) := by
+              dsimp only [S_scale]; linarith
+          _ ≤ C_89 * S_scale * (N : ℝ) ^ (-η_9) :=
+              mul_le_mul_of_nonneg_right
+                (mul_le_mul_of_nonneg_right (le_max_right _ _) hS_nonneg) (by positivity)
+          _ ≤ C_89 * S_scale * (N : ℝ) ^ (-η_min) :=
+              mul_le_mul_of_nonneg_left hpow9 (mul_nonneg hC_89.le hS_nonneg)
+    have hIQ_sum : ∑ k ∈ dyadicScales P (N : ℝ), IQ w Υ P (N : ℝ) (P.Q₀ (N : ℝ) * 2 ^ k) ≤
+        (K_log * C_89) * S_scale * (N : ℝ) ^ (-η) := by
+      have hcard_le : ((dyadicScales P (N : ℝ)).card : ℝ) ≤ K_log * (N : ℝ) ^ ε :=
+        dyadicScales_card_le P hε h1N_nat
+      have hpow_comb : (N : ℝ) ^ ε * (N : ℝ) ^ (-η_min) ≤ (N : ℝ) ^ (-η) := by
+        rw [← Real.rpow_add hNpos]
+        exact Real.rpow_le_rpow_of_exponent_le h1N (by dsimp only [ε]; linarith)
+      calc ∑ k ∈ dyadicScales P (N : ℝ), IQ w Υ P (N : ℝ) (P.Q₀ (N : ℝ) * 2 ^ k)
+          ≤ ∑ _k ∈ dyadicScales P (N : ℝ), (C_89 * S_scale * (N : ℝ) ^ (-η_min)) :=
+            Finset.sum_le_sum hIQ_term
+        _ = ((dyadicScales P (N : ℝ)).card : ℝ) * (C_89 * S_scale * (N : ℝ) ^ (-η_min)) := by
+            rw [Finset.sum_const, nsmul_eq_mul]
+        _ ≤ (K_log * (N : ℝ) ^ ε) * (C_89 * S_scale * (N : ℝ) ^ (-η_min)) :=
+            mul_le_mul_of_nonneg_right hcard_le (by positivity)
+        _ = (K_log * C_89) * S_scale * ((N : ℝ) ^ ε * (N : ℝ) ^ (-η_min)) := by ring
+        _ ≤ (K_log * C_89) * S_scale * (N : ℝ) ^ (-η) :=
+            mul_le_mul_of_nonneg_left hpow_comb (by positivity)
+    calc ∑ n ∈ B, ‖ENU w Υ P (N : ℝ) n‖ ^ 2
+        ≤ ∫ θ in (0 : ℝ)..1, (1 - majorWeight P (N : ℝ) θ) ^ 2 * ‖RNU_hat w Υ P (N : ℝ) θ‖ ^ 2 :=
+          hparseval_B
+      _ ≤ C_p * (IQ0K0 w Υ P (N : ℝ) + IQ0 w Υ P (N : ℝ) +
+            ∑ k ∈ dyadicScales P (N : ℝ), IQ w Υ P (N : ℝ) (P.Q₀ (N : ℝ) * 2 ^ k)) :=
+          hNp N hNp_le
+      _ ≤ C_p * (C_7 * S_scale * (N : ℝ) ^ (-η) + (K_log * C_89) * S_scale * (N : ℝ) ^ (-η)) :=
+          mul_le_mul_of_nonneg_left (add_le_add hIQ0_bound hIQ_sum) hC_p.le
+      _ = D * (N : ℝ) * paramT (N : ℝ) ^ (2 * (delta - 1)) * (N : ℝ) ^ (-η) := by
+          dsimp only [D, S_scale]; ring
 
 /-- Paper: Theorem 3.2, eqs. (3.12)–(3.14), p. 14.
 There exists a single group-level exponent package `P : CircleParams` satisfying `Chosen P`
