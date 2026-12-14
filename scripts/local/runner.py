@@ -423,7 +423,7 @@ def execute_task(
     spec, prov_cfg = load_role_config(root, task["role"], provider_override, model_override, effort_override)
     worker_id = f"{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
 
-    if mode != "resume":
+    if mode not in ("resume", "run-existing"):
         conn = db.connect(root)
         try:
             allow_shared = bool(task["helper_prefix"])
@@ -615,6 +615,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--setup", action="store_true")
     p.add_argument("--handin", action="store_true")
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--run-existing", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--no-build-seed", action="store_true")
     p.add_argument("--loop", action="store_true", help="Continuously execute claimable pending tasks (with target='next').")
@@ -630,6 +631,8 @@ def main(argv: list[str] | None = None) -> int:
         mode = "handin"
     elif args.resume:
         mode = "resume"
+    elif args.run_existing:
+        mode = "run-existing"
 
     if args.loop:
         if args.target != "next":
