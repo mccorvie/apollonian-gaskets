@@ -666,6 +666,935 @@ theorem lift_inputs :
     rw [hC1, stdInner_eVec]
     exact ⟨by norm_num, by decide⟩
 
+section BallWords
+
+open Matrix
+
+/- To get the upper bound at the critical exponent, extend reduced words by four
+letters. The resulting code has no proper suffix relations and can be iterated
+without cancellation. This uses only the free-product assertion of §2.1. -/
+
+private def reflectionUnit : Fin 4 → GL (Fin 4) ℤ := ![S1Unit, S2Unit, S3Unit, S4Unit]
+
+private def wordProd (w : List (Fin 4)) := (w.map reflectionUnit).prod
+
+private theorem reflectionUnit_sq (i : Fin 4) : reflectionUnit i * reflectionUnit i = 1 := by
+  fin_cases i
+  · exact Units.ext S1_mul_self
+  · exact Units.ext S2_mul_self
+  · exact Units.ext S3_mul_self
+  · exact Units.ext S4_mul_self
+
+private theorem wordProd_cons (i : Fin 4) (w : List (Fin 4)) :
+    wordProd (i :: w) = reflectionUnit i * wordProd w := by simp [wordProd]
+
+private theorem wordProd_append (u v : List (Fin 4)) :
+    wordProd (u ++ v) = wordProd u * wordProd v := by simp [wordProd]
+
+private theorem wordProd_rev (w : List (Fin 4)) :
+    wordProd w.reverse = (wordProd w)⁻¹ := by
+  induction w with
+  | nil => simp [wordProd]
+  | cons i w ih =>
+    rw [List.reverse_cons, wordProd_append, ih, wordProd_cons, wordProd_cons,
+      _root_.mul_inv_rev, inv_eq_of_mul_eq_one_right (reflectionUnit_sq i)]
+    simp [wordProd]
+
+private theorem wordProd_exists (γ : Gamma) :
+    ∃ w : List (Fin 4), w.IsChain (· ≠ ·) ∧ wordProd w = γ.val := by
+  have step (i : Fin 4) (w : List (Fin 4)) (hw : w.IsChain (· ≠ ·)) :
+      ∃ v : List (Fin 4), v.IsChain (· ≠ ·) ∧ wordProd v = reflectionUnit i * wordProd w := by
+    cases w with
+    | nil => exact ⟨[i], by simp, wordProd_cons _ _⟩
+    | cons j w =>
+      by_cases hij : i = j
+      · subst j
+        exact ⟨w, hw.tail, by rw [wordProd_cons, ← mul_assoc, reflectionUnit_sq, one_mul]⟩
+      · exact ⟨i :: j :: w, hw.cons_cons hij, wordProd_cons _ _⟩
+  have gen : ∀ x ∈ ({S1Unit, S2Unit, S3Unit, S4Unit} : Set (GL (Fin 4) ℤ)),
+      ∃ i, x = reflectionUnit i := by
+    rintro x (rfl | rfl | rfl | rfl)
+    · exact ⟨0, rfl⟩
+    · exact ⟨1, rfl⟩
+    · exact ⟨2, rfl⟩
+    · exact ⟨3, rfl⟩
+  refine Subgroup.closure_induction_left
+    (p := fun x _ => ∃ w : List (Fin 4), w.IsChain (· ≠ ·) ∧ wordProd w = x)
+    ⟨[], by simp, rfl⟩ ?_ ?_ (mem_Gamma_iff.mp γ.2).1
+  · rintro x hx y _ ⟨w, hw, rfl⟩
+    obtain ⟨i, rfl⟩ := gen x hx
+    exact step i w hw
+  · rintro x hx y _ ⟨w, hw, rfl⟩
+    obtain ⟨i, rfl⟩ := gen x hx
+    rw [inv_eq_of_mul_eq_one_right (reflectionUnit_sq i)]
+    exact step i w hw
+
+private theorem wordProd_inj {u v : List (Fin 4)} (hu : u.IsChain (· ≠ ·))
+    (hv : v.IsChain (· ≠ ·)) (he : wordProd u = wordProd v) : u = v := by
+  induction u generalizing v with
+  | nil =>
+    by_contra h
+    exact Sec2.apollonianGroup_reduced_word_ne_one v (Ne.symm h) hv he.symm
+  | cons i u ih =>
+    cases v with
+    | nil => exact False.elim (Sec2.apollonianGroup_reduced_word_ne_one _ (by simp) hu he)
+    | cons j v =>
+      by_cases hij : i = j
+      · subst j
+        rw [wordProd_cons, wordProd_cons] at he
+        exact congrArg (List.cons i) (ih hu.tail hv.tail (mul_left_cancel he))
+      have hr : (i :: u).reverse.IsChain (· ≠ ·) :=
+        List.isChain_reverse.mpr (hu.imp fun _ _ h => Ne.symm h)
+      have ha := hr.append hv (by simpa using hij)
+      have hprod : wordProd ((i :: u).reverse ++ (j :: v)) = 1 := by
+        rw [wordProd_append, wordProd_rev, he, inv_mul_cancel]
+      exact False.elim (Sec2.apollonianGroup_reduced_word_ne_one _ (by simp) ha hprod)
+
+private def IsSuffixCode (S : Finset (List (Fin 4))) : Prop :=
+  ∀ u ∈ S, ∀ v ∈ S, u <:+ v → u = v
+
+/- Insert the two extensions of a longest remaining word. The old words that
+could be proper suffixes of either extension are suffixes of the same word w.
+They are comparable, so at most one of them belongs to the old code. -/
+private theorem code_step {S : Finset (List (Fin 4))} (hs : IsSuffixCode S)
+    (w : List (Fin 4)) (hlen : ∀ v ∈ S, v.length ≤ w.length + 1 ∧ v.tail ≠ w)
+    {i j : Fin 4} (hne : i ≠ j) :
+    ∃ T : Finset (List (Fin 4)), IsSuffixCode T ∧ S.card + 1 ≤ T.card ∧
+      ∀ x ∈ T, x = i :: w ∨ x = j :: w ∨ x ∈ S := by
+  let D := S.filter (· <:+ w)
+  have hd : D.card ≤ 1 := by
+    refine Finset.card_le_one.mpr ?_
+    intro a ha b hb
+    obtain ⟨ha, ha'⟩ := Finset.mem_filter.mp ha
+    obtain ⟨hb, hb'⟩ := Finset.mem_filter.mp hb
+    rcases List.suffix_or_suffix_of_suffix ha' hb' with h | h
+    · exact hs _ ha _ hb h
+    · exact (hs _ hb _ ha h).symm
+  have aux (k : Fin 4) : k :: w ∉ S := by
+    intro h
+    exact (hlen _ h).2 rfl
+  let P : Finset (List (Fin 4)) := {i :: w, j :: w}
+  have hP (x) (hx : x ∈ P) : x.length = w.length + 1 ∧ x ∉ S ∧
+      (x = i :: w ∨ x = j :: w) := by
+    simp only [P, Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl <;> simp [aux]
+  refine ⟨P ∪ (S \ D), ?_, ?_, ?_⟩
+  · intro x hx y hy h
+    rcases Finset.mem_union.mp hx with hx | hx <;> rcases Finset.mem_union.mp hy with hy | hy
+    · exact h.eq_of_length ((hP x hx).1.trans (hP y hy).1.symm)
+    · exact h.eq_of_length_le ((hlen _ (Finset.mem_sdiff.mp hy).1).1.trans
+        (by rw [(hP x hx).1]))
+    · obtain ⟨hx, hx'⟩ := Finset.mem_sdiff.mp hx
+      have hw : x <:+ w := by
+        rcases (hP y hy).2.2 with rfl | rfl <;>
+          exact (List.suffix_cons_iff.mp h).resolve_left (by rintro rfl; exact aux _ hx)
+      exact False.elim (hx' (Finset.mem_filter.mpr ⟨hx, hw⟩))
+    · exact hs _ (Finset.mem_sdiff.mp hx).1 _ (Finset.mem_sdiff.mp hy).1 h
+  · rw [Finset.card_union_of_disjoint (Finset.disjoint_left.mpr fun x hx hy =>
+        (hP _ hx).2.1 (Finset.mem_sdiff.mp hy).1)]
+    have hc := Finset.card_sdiff_add_card_eq_card (show D ⊆ S from Finset.filter_subset _ _)
+    have hp : P.card = 2 := by simp [P, hne]
+    omega
+  · intro x hx
+    rcases Finset.mem_union.mp hx with hx | hx
+    · exact (hP x hx).2.2.imp_right Or.inl
+    · exact Or.inr (Or.inr (Finset.mem_sdiff.mp hx).1)
+
+private theorem select_code (W : Finset (List (Fin 4))) :
+    ∃ S : Finset (List (Fin 4)), IsSuffixCode S ∧ W.card ≤ S.card ∧
+      ∀ x ∈ S, ∃ i w, x = i :: w ∧ w ∈ W ∧ i ≠ 0 ∧ w.head? ≠ some i := by
+  induction W using Finset.strongInductionOn with
+  | _ W ih =>
+    rcases W.eq_empty_or_nonempty with rfl | hW
+    · exact ⟨∅, by simp [IsSuffixCode], le_rfl, by simp⟩
+    obtain ⟨w, hw, hm⟩ := W.exists_max_image List.length hW
+    obtain ⟨S, hs, hc, hmem⟩ := ih (W.erase w) (Finset.erase_ssubset hw)
+    have hlen : ∀ v ∈ S, v.length ≤ w.length + 1 ∧ v.tail ≠ w := by
+      intro v hv
+      obtain ⟨k, u, rfl, hu, -⟩ := hmem v hv
+      obtain ⟨hn, hu⟩ := Finset.mem_erase.mp hu
+      exact ⟨Nat.succ_le_succ (hm u hu), hn⟩
+    have hchoices : ∀ a : Option (Fin 4), ∃ i j : Fin 4,
+        i ≠ j ∧ i ≠ 0 ∧ j ≠ 0 ∧ a ≠ some i ∧ a ≠ some j := by decide
+    obtain ⟨i, j, hij, hi, hj, hi', hj'⟩ := hchoices w.head?
+    obtain ⟨T, ht, hc', ht'⟩ := code_step hs w hlen hij
+    refine ⟨T, ht, ?_, ?_⟩
+    · have := Finset.card_erase_add_one hw
+      omega
+    · intro x hx
+      rcases ht' x hx with rfl | rfl | hx
+      · exact ⟨_, _, rfl, hw, hi, hi'⟩
+      · exact ⟨_, _, rfl, hw, hj, hj'⟩
+      · obtain ⟨k, u, rfl, hu, h⟩ := hmem x hx
+        exact ⟨_, _, rfl, Finset.mem_of_mem_erase hu, h⟩
+
+private theorem reflectionUnit_pair (i j : Fin 4) : reflectionUnit i * reflectionUnit j ∈ Gamma := by
+  have hm : ∀ k : Fin 4, reflectionUnit k ∈ apollonianGroup ∧ (reflectionUnit k).val.det = -1 := by
+    intro k
+    fin_cases k
+    · exact ⟨Subgroup.subset_closure (by simp [reflectionUnit]), det_S1⟩
+    · exact ⟨Subgroup.subset_closure (by simp [reflectionUnit]), det_S2⟩
+    · exact ⟨Subgroup.subset_closure (by simp [reflectionUnit]), det_S3⟩
+    · exact ⟨Subgroup.subset_closure (by simp [reflectionUnit]), det_S4⟩
+  refine mem_Gamma_iff.mpr ⟨apollonianGroup.mul_mem (hm i).1 (hm j).1, ?_⟩
+  rw [Units.val_mul, det_mul, (hm i).2, (hm j).2]
+  norm_num
+
+private def EntryBound (A : Matrix (Fin 4) (Fin 4) ℝ) (R : ℝ) : Prop := ∀ i j, |A i j| ≤ R
+
+private theorem EntryBound.mul {A B : Matrix (Fin 4) (Fin 4) ℝ} {R T : ℝ}
+    (ha : EntryBound A R) (hb : EntryBound B T) : EntryBound (A * B) (4 * R * T) := by
+  intro i j
+  rw [Matrix.mul_apply]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+  calc
+    _ ≤ ∑ _ : Fin 4, R * T := Finset.sum_le_sum fun k _ => by
+      rw [abs_mul]
+      exact mul_le_mul (ha _ _) (hb _ _) (abs_nonneg _) ((abs_nonneg _).trans (ha i k))
+    _ = _ := by simp; ring
+
+private def WordBound (w : List (Fin 4)) (R : ℝ) : Prop :=
+  EntryBound ((wordProd w).val.map (Int.cast : ℤ → ℝ)) R
+
+private theorem WordBound.append {u v : List (Fin 4)} {R T : ℝ}
+    (ha : WordBound u R) (hb : WordBound v T) : WordBound (u ++ v) (4 * R * T) := by
+  unfold WordBound
+  rw [wordProd_append, Units.val_mul]
+  change EntryBound ((Int.castRingHom ℝ).mapMatrix (_ * _)) _
+  rw [map_mul]
+  exact EntryBound.mul ha hb
+
+private theorem short_word (i j : Fin 4) :
+    wordProd [i, j] ∈ Gamma ∧ WordBound [i, j] 16 := by
+  have hb (k : Fin 4) : WordBound [k] 2 := by
+    intro a b
+    simp only [wordProd, List.map_singleton, List.prod_singleton, Matrix.map_apply]
+    have h : ∀ i x y : Fin 4, |(reflectionUnit i).val x y| ≤ 2 := by decide
+    exact_mod_cast h k a b
+  exact ⟨by simpa [wordProd] using reflectionUnit_pair i j,
+    by convert (hb i).append (hb j) using 1 <;> norm_num⟩
+
+private def IsBlock (R : ℝ) (w : List (Fin 4)) : Prop :=
+  w.IsChain (· ≠ ·) ∧ w.head? = some 0 ∧ w.getLast? = some 1 ∧
+    wordProd w ∈ Gamma ∧ WordBound w R
+
+/- Pad each candidate to [0, i] ++ w ++ [j, 1]. The endpoints ensure that
+successive blocks meet without cancellation. Both added pairs belong to Γ. -/
+private theorem ball_code (F : Finset Gamma) (R : ℝ)
+    (hf : ∀ g ∈ F, frobNormInt g.val.val < R) :
+    ∃ S : Finset (List (Fin 4)), IsSuffixCode S ∧ F.card ≤ S.card ∧
+      ∀ x ∈ S, IsBlock (4096 * R) x := by
+  choose w hw he using wordProd_exists
+  have hk : ∀ a : Option (Fin 4), ∃ k : Fin 4, k ≠ 1 ∧ a ≠ some k := by decide
+  choose k hk1 hk2 using hk
+  let b (g : Gamma) := w g ++ [k (w g).getLast?, 1]
+  have hinj : Function.Injective b := by
+    intro g h hgh
+    have hab := congrArg (fun l : List (Fin 4) => l.dropLast.dropLast) hgh
+    have eq : w g = w h := by simpa [b, ← List.append_assoc] using hab
+    exact Subtype.ext (by rw [← he, ← he, eq])
+  obtain ⟨S, hs, hc, hm⟩ := select_code (F.image b)
+  refine ⟨S.image (List.cons 0), ?_, ?_, ?_⟩
+  · intro x hx y hy h
+    obtain ⟨u, hu, rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hy
+    have hle : u.length ≤ v.length := Nat.le_of_succ_le_succ h.length_le
+    exact congrArg _ (hs _ hu _ hv (List.suffix_of_suffix_length_le
+      ((List.suffix_cons _ _).trans h) (List.suffix_cons _ _) hle))
+  · rw [Finset.card_image_of_injective _ (by exact fun _ _ h => (List.cons.inj h).2)]
+    rwa [Finset.card_image_of_injective _ hinj] at hc
+  · intro x hx
+    obtain ⟨u, hu, rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨i, v, rfl, hv, hi, hi'⟩ := hm u hu
+    obtain ⟨g, hg, rfl⟩ := Finset.mem_image.mp hv
+    let j := k (w g).getLast?
+    have hb : (b g).IsChain (· ≠ ·) := by
+      refine (hw g).append (by simp [hk1]) ?_
+      intro a ha c hc
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hc
+      exact fun e => hk2 (w g).getLast? (ha.trans (congrArg some (e.trans hc.symm)))
+    refine ⟨(hb.cons (by intro a ha e; subst a; exact hi' ha)).cons_cons hi.symm,
+      rfl, ?_, ?_, ?_⟩
+    · change ((0 :: i :: w g) ++ [j, 1]).getLast? = _
+      rw [List.getLast?_append]; rfl
+    · change wordProd ([0, i] ++ (w g ++ [j, 1])) ∈ Gamma
+      rw [wordProd_append, wordProd_append, he]
+      exact Gamma.mul_mem (short_word _ _).1 (Gamma.mul_mem g.2 (short_word _ _).1)
+    · have hwg : WordBound (w g) R := by
+        intro a c
+        rw [he, Matrix.map_apply]
+        exact (entry_abs_le_frobNormInt _ _ _).trans (hf g hg).le
+      have h := (short_word 0 i).2.append (hwg.append (short_word j 1).2)
+      rw [show (4 : ℝ) * 16 * (4 * R * 16) = 4096 * R by ring] at h
+      exact h
+
+end BallWords
+
+section CriticalExponentBound
+
+open Matrix Sec2 Sec4
+
+private theorem code_powers {S : Finset (List (Fin 4))} {R : ℝ}
+    (hs : IsSuffixCode S) (hb : ∀ x ∈ S, IsBlock R x) (n : ℕ) :
+    ∃ W : Finset (List (Fin 4)), W.card = S.card ^ n ∧
+      ∀ w ∈ W, w.IsChain (· ≠ ·) ∧ w.getLast? ≠ some 0 ∧
+        wordProd w ∈ Gamma ∧ WordBound w ((4 * R) ^ n) := by
+  induction n with
+  | zero =>
+    refine ⟨{[]}, by simp, ?_⟩
+    intro w hw
+    obtain rfl := Finset.mem_singleton.mp hw
+    refine ⟨by simp, by simp, Gamma.one_mem, ?_⟩
+    intro i j
+    by_cases h : i = j <;> simp [wordProd, h]
+  | succ n ih =>
+    obtain ⟨W, hc, hw⟩ := ih
+    let f (p : List (Fin 4) × List (Fin 4)) := p.1 ++ p.2
+    refine ⟨(W ×ˢ S).image f, ?_, ?_⟩
+    · rw [Finset.card_image_of_injOn, Finset.card_product, hc, pow_succ]
+      rintro ⟨a, b⟩ hp ⟨c, d⟩ hq (h : a ++ b = c ++ d)
+      have hb' := (Finset.mem_product.mp hp).2
+      have hd := (Finset.mem_product.mp hq).2
+      have hbd : b = d := by
+        rcases List.suffix_or_suffix_of_suffix
+            (show b <:+ c ++ d from ⟨a, h⟩) (List.suffix_append c d) with e | e
+        · exact hs _ hb' _ hd e
+        · exact (hs _ hd _ hb' e).symm
+      subst d
+      rw [List.append_cancel_right h]
+    · intro x hx
+      obtain ⟨⟨a, b⟩, hp, rfl⟩ := Finset.mem_image.mp hx
+      obtain ⟨ha, hb'⟩ := Finset.mem_product.mp hp
+      obtain ⟨har, hal, hag, hab⟩ := hw a ha
+      obtain ⟨hbr, hbh, hbl, hbg, hbb⟩ := hb b hb'
+      dsimp only [f]
+      refine ⟨har.append hbr ?_, by simp [List.getLast?_append, hbl],
+        by rw [wordProd_append]; exact Gamma.mul_mem hag hbg, ?_⟩
+      · rintro i hi j hj rfl
+        exact hal (hi.trans (hj.symm.trans hbh))
+      · rw [pow_succ, show (4 * R) ^ n * (4 * R) = 4 * (4 * R) ^ n * R by ring]
+        exact hab.append hbb
+
+/- Conjugating back to ι₀ costs a factor of 48 in the entry bound. The
+four corner entries of ι₀ recover the squared Frobenius norm of the lift. -/
+private theorem lift_distance_le_log (g : GammaTilde) {X : ℝ} (hx : EntryBound (iota g.val) X) :
+    hypDistOrigin g.val ≤ Real.log (192 * X) := by
+  have hk : EntryBound KConj 3 := by
+    intro i j
+    fin_cases i <;> fin_cases j <;> norm_num [KConj]
+  have hi : EntryBound KConjInv 1 := by
+    intro i j
+    fin_cases i <;> fin_cases j <;> norm_num [KConjInv]
+  have hm := (hk.mul hx).mul hi
+  rw [iota_def, inv_KConj, ← Matrix.mul_assoc, ← Matrix.mul_assoc, KConj_mul_KConjInv,
+    Matrix.one_mul, Matrix.mul_assoc, KConj_mul_KConjInv, Matrix.mul_one] at hm
+  let Z := frobNormSL2CSq g.val
+  have he : Z = iota0 g.val 0 0 - iota0 g.val 0 3 - iota0 g.val 3 0 + iota0 g.val 3 3 := by
+    simp [Z, frobNormSL2CSq, Fin.sum_univ_two, Complex.normSq_apply, iota0, iota0Formula]
+    ring
+  have hz : Z ≤ 192 * X := by
+    rw [he]
+    linarith only [(abs_le.mp (hm 0 0)).2, (abs_le.mp (hm 0 3)).1,
+      (abs_le.mp (hm 3 0)).1, (abs_le.mp (hm 3 3)).2]
+  have hz2 : 2 ≤ Z := two_le_frobNormSL2CSq _
+  have hs : Real.sqrt (Z ^ 2 - 4) ≤ Z := by
+    rw [Real.sqrt_le_iff]
+    constructor <;> linarith
+  exact Real.log_le_log (by linarith [Real.sqrt_nonneg (Z ^ 2 - 4)] :
+    0 < (Z + Real.sqrt (Z ^ 2 - 4)) / 2) (by linarith)
+
+private theorem word_lift (w : List (Fin 4)) (h : wordProd w ∈ Gamma) :
+    ∃ g : GammaTilde, iota g.val = (wordProd w).val.map (Int.cast : ℤ → ℝ) := by
+  obtain ⟨g, hg, e⟩ := iota_lift ⟨_, h⟩
+  exact ⟨⟨g, hg⟩, e⟩
+
+private theorem word_count_le_poincare {s : ℝ} (hs : 0 ≤ s)
+    (h : Summable fun g : GammaTilde => Real.exp (-s * hypDistOrigin g.val))
+    {X : ℝ} (hX : 0 < X) (W : Finset (List (Fin 4)))
+    (hw : ∀ w ∈ W, w.IsChain (· ≠ ·) ∧ w.getLast? ≠ some 0 ∧
+      wordProd w ∈ Gamma ∧ WordBound w X) :
+    W.card * (192 * X) ^ (-s) ≤ poincareSeries GammaTilde s := by
+  have hex (w : List (Fin 4)) : ∃ g : GammaTilde, w ∈ W →
+      iota g.val = (wordProd w).val.map (Int.cast : ℤ → ℝ) := by
+    by_cases hm : w ∈ W
+    · obtain ⟨g, hg⟩ := word_lift w (hw _ hm).2.2.1
+      exact ⟨g, fun _ => hg⟩
+    · exact ⟨1, fun h' => False.elim (hm h')⟩
+  choose f hf using hex
+  have hinj : Set.InjOn f (W : Set (List (Fin 4))) := by
+    intro u hu v hv he
+    have heq := hf u hu
+    rw [he, hf v hv] at heq
+    apply wordProd_inj (hw _ hu).1 (hw _ hv).1
+    apply Units.ext
+    ext i j
+    exact Int.cast_injective (α := ℝ) (congrFun (congrFun heq.symm i) j :
+      (((wordProd u).val i j : ℤ) : ℝ) = ((wordProd v).val i j : ℝ))
+  calc
+    _ = ∑ _ ∈ W, (192 * X) ^ (-s) := by simp
+    _ ≤ ∑ w ∈ W, Real.exp (-s * hypDistOrigin (f w).val) := by
+      refine Finset.sum_le_sum fun w hm => ?_
+      have hb := lift_distance_le_log (f w) (X := X) (by rw [hf w hm]; exact (hw _ hm).2.2.2)
+      rw [Real.rpow_def_of_pos (by positivity), mul_comm]
+      exact Real.exp_le_exp.mpr (mul_le_mul_of_nonpos_left hb (neg_nonpos.mpr hs))
+    _ = ∑ g ∈ W.image f, Real.exp (-s * hypDistOrigin g.val) :=
+      (Finset.sum_image (f := fun g : GammaTilde => Real.exp (-s * hypDistOrigin g.val)) hinj).symm
+    _ ≤ _ := h.sum_le_tsum _ (fun g _ => (Real.exp_pos _).le)
+
+/- At each exponent s of convergence, the n-fold concatenations contribute
+at least 192^(-s) (|S| (4R)^(-s))^n to the Poincaré series. Boundedness for
+all n gives log |S| / log (4R) ≤ s. Take the infimum over such s. -/
+private theorem code_card_le_rpow (hδ : 0 < Sec3.delta) {S : Finset (List (Fin 4))} {R : ℝ}
+    (hR : 1 ≤ R) (hs : IsSuffixCode S) (hb : ∀ x ∈ S, IsBlock R x) :
+    (S.card : ℝ) ≤ (4 * R) ^ Sec3.delta := by
+  let D := {s : ℝ | 0 ≤ s ∧ Summable (fun g : GammaTilde =>
+    Real.exp (-s * hypDistOrigin g.val))}
+  have hd : Sec3.delta = sInf D := rfl
+  have hne : D.Nonempty := by
+    by_contra h
+    rw [Set.not_nonempty_iff_eq_empty.mp h, Real.sInf_empty] at hd
+    exact hδ.ne' hd
+  have hp : 1 < 4 * R := by linarith
+  have hp' : 0 < 4 * R := by linarith
+  by_cases hz : S.card = 0
+  · rw [hz, Nat.cast_zero]
+    positivity
+  have hc : (0 : ℝ) < S.card := by positivity
+  rw [← Real.log_le_log_iff hc (by positivity), Real.log_rpow hp', ← div_le_iff₀
+    (Real.log_pos hp), hd]
+  apply le_csInf hne
+  rintro s ⟨hs', h⟩
+  rw [div_le_iff₀ (Real.log_pos hp), ← Real.log_rpow hp',
+    Real.log_le_log_iff hc (by positivity)]
+  by_contra! hlt
+  have hgt : 1 < S.card * (4 * R) ^ (-s) := by
+    rw [Real.rpow_neg hp'.le, ← div_eq_mul_inv, one_lt_div (by positivity)]
+    exact hlt
+  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt
+    (poincareSeries GammaTilde s / (192 : ℝ) ^ (-s)) hgt
+  obtain ⟨W, hw, hm⟩ := code_powers hs hb n
+  have hc' := word_count_le_poincare hs' h (pow_pos hp' n) W hm
+  rw [hw, Nat.cast_pow, Real.mul_rpow (by norm_num) (by positivity),
+    ← Real.rpow_natCast_mul hp'.le, mul_comm (n : ℝ), Real.rpow_mul_natCast hp'.le] at hc'
+  rw [div_lt_iff₀ (by positivity), mul_pow] at hn
+  exact hn.not_ge (by convert hc' using 1; ring)
+
+private noncomputable def gammaBall (Y : ℝ) := (Sec3.finite_frobNormInt_lt Y).toFinset
+
+private theorem mem_gammaBall {Y : ℝ} {g : Gamma} :
+    g ∈ gammaBall Y ↔ frobNormInt g.val.val < Y := Set.Finite.mem_toFinset _
+
+private theorem ball_card_le_rpow (hδ : 0 < Sec3.delta) {Y : ℝ} (hy : 1 ≤ Y) :
+    ((gammaBall Y).card : ℝ) ≤ (16384 : ℝ) ^ Sec3.delta * Y ^ Sec3.delta := by
+  obtain ⟨S, hs, hc, hb⟩ := ball_code (gammaBall Y) Y fun _ h => mem_gammaBall.mp h
+  refine (Nat.cast_le.mpr hc).trans ((code_card_le_rpow hδ (by linarith) hs hb).trans ?_)
+  rw [← Real.mul_rpow (by norm_num) (by linarith), show 4 * (4096 * Y) = 16384 * Y by ring]
+
+end CriticalExponentBound
+
+section ParabolicSlices
+
+private theorem act_mul (v : Fin 4 → ℤ) (g h : Gamma) :
+    vGamma v (g * h) = vGamma (vGamma v h) g := by
+  simp only [vGamma, Subgroup.coe_mul, Units.val_mul, Matrix.mulVec_mulVec]
+
+private theorem primitive_act {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v) (g : Gamma) :
+    IsPrimitiveQuadruple (vGamma v g) := by
+  intro d hd
+  apply hv d
+  intro i
+  have he : v = vGamma (vGamma v g) g⁻¹ := by
+    rw [← act_mul, inv_mul_cancel]
+    simp [vGamma]
+  rw [he]
+  simp only [vGamma, Matrix.mulVec, dotProduct]
+  exact Finset.dvd_sum fun k _ => Dvd.dvd.mul_left (hd k) _
+
+private def parabolic (j : Fin 3) : Gamma :=
+  ⟨reflectionUnit 0 * reflectionUnit j.succ, reflectionUnit_pair _ _⟩
+
+private def coeffA (j : Fin 3) (w : Fin 4 → ℤ) :=
+  4 * (w 1 + w 2 + w 3 - w j.succ)
+
+private def coeffB (j : Fin 3) (w : Fin 4 → ℤ) :=
+  2 * (w 0 - w j.succ + (w 1 + w 2 + w 3 - w j.succ))
+
+private theorem parabolic_step (j : Fin 3) (w : Fin 4 → ℤ) :
+    let u := vGamma w (parabolic j)
+    u 0 = w 0 + coeffA j w + coeffB j w ∧
+    coeffA j u = coeffA j w ∧ coeffB j u = coeffB j w + 2 * coeffA j w := by
+  fin_cases j <;>
+    simp [coeffA, coeffB, vGamma, parabolic, reflectionUnit, S1Unit, S2Unit, S3Unit, S4Unit,
+      S1, S2, S3, S4, Matrix.mulVec, dotProduct, Matrix.mul_apply, Fin.sum_univ_four] <;>
+    constructor <;> first | ring1 | (constructor <;> ring1)
+
+private theorem parabolic_formula (j : Fin 3) (w : Fin 4 → ℤ) (m : ℕ) :
+    vGamma w (parabolic j ^ m) 0 = w 0 + coeffA j w * (m : ℤ) ^ 2 + coeffB j w * m := by
+  induction m generalizing w with
+  | zero => simp [vGamma]
+  | succ m ih =>
+    obtain ⟨ha, hb, hc⟩ := parabolic_step j w
+    rw [pow_succ, act_mul, ih, ha, hb, hc, Nat.cast_succ]
+    ring
+
+/- Three hits give a Vandermonde determinant annihilating both coefficients.
+This works over the integers even when the modulus is composite. -/
+private theorem two_returns_dvd {j : Fin 3} {w : Fin 4 → ℤ} {q L : ℕ}
+    {a b : ℕ} (ha : 0 < a) (hab : a < b) (hb : b ≤ L)
+    (h₁ : (q : ℤ) ∣ vGamma w (parabolic j ^ a) 0 - w 0)
+    (h₂ : (q : ℤ) ∣ vGamma w (parabolic j ^ b) 0 - w 0) :
+    ∃ D : ℤ, 0 < D ∧ D ≤ (L : ℤ) ^ 3 ∧
+      (q : ℤ) ∣ D * coeffA j w ∧ (q : ℤ) ∣ D * coeffB j w := by
+  rw [parabolic_formula] at h₁ h₂
+  have hba : 0 < (b : ℤ) - a := by omega
+  have hb0 : 0 < b := by omega
+  refine ⟨(a : ℤ) * b * (b - a), by positivity, ?_, ?_, ?_⟩
+  · rw [pow_succ, sq]
+    exact mul_le_mul (mul_le_mul (by omega) (by omega) (by positivity) (by positivity))
+      (by omega) hba.le (by positivity)
+  · convert dvd_sub (h₂.mul_left (a : ℤ)) (h₁.mul_left (b : ℤ)) using 1
+    ring
+  · convert dvd_sub (h₁.mul_left ((b : ℤ) ^ 2)) (h₂.mul_left ((a : ℤ) ^ 2)) using 1
+    ring
+
+private theorem common_multiple_dvd {w : Fin 4 → ℤ} (hw : IsPrimitiveQuadruple w)
+    {q : ℕ} {D : ℤ} (h : ∀ j, (q : ℤ) ∣ D * coeffA j w)
+    (hb : (q : ℤ) ∣ D * coeffB 0 w) : (q : ℤ) ∣ 8 * D := by
+  apply dvd_of_dvd_mul_primitive hw
+  have hsum := dvd_add (dvd_add (h 0) (h 1)) (h 2)
+  have hi (j : Fin 3) : (q : ℤ) ∣ 8 * D * w j.succ := by
+    convert dvd_sub hsum ((h j).mul_left 2) using 1
+    simp [coeffA]
+    ring
+  intro i
+  refine Fin.cases ?_ hi i
+  convert dvd_sub (dvd_add (hb.mul_left 4) (hi 0)) ((h 0).mul_left 2) using 1
+  simp [coeffB, coeffA]
+  ring
+
+/- If all three parabolics return twice, the product D of the three
+determinants is at most L^9. Primitivity forces q to divide 8D. -/
+private theorem sparse_cycle {w : Fin 4 → ℤ} (hw : IsPrimitiveQuadruple w)
+    {q L : ℕ} (hl : 8 * L ^ 9 < q) :
+    ∃ j : Fin 3, ∀ a b : ℕ, 0 < a → a < b → b ≤ L →
+      (q : ℤ) ∣ vGamma w (parabolic j ^ a) 0 - w 0 →
+      (q : ℤ) ∣ vGamma w (parabolic j ^ b) 0 - w 0 → False := by
+  by_contra! h
+  have hex (j : Fin 3) : ∃ D : ℤ, 0 < D ∧ D ≤ (L : ℤ) ^ 3 ∧
+      (q : ℤ) ∣ D * coeffA j w ∧ (q : ℤ) ∣ D * coeffB j w := by
+    obtain ⟨a, b, ha, hab, hb, h₁, h₂, -⟩ := h j
+    exact two_returns_dvd ha hab hb h₁ h₂
+  choose d hd hu hA hB using hex
+  let D := d 0 * d 1 * d 2
+  have hdvd (j : Fin 3) : d j ∣ D := by
+    fin_cases j
+    · exact dvd_mul_of_dvd_left (dvd_mul_right _ _) _
+    · exact dvd_mul_of_dvd_left (dvd_mul_left _ _) _
+    · exact dvd_mul_left _ _
+  have he := common_multiple_dvd (D := D) hw
+    (fun j => (hA j).trans (mul_dvd_mul_right (hdvd j) _))
+    ((hB 0).trans (mul_dvd_mul_right (hdvd 0) _))
+  have hp : 0 < D := mul_pos (mul_pos (hd 0) (hd 1)) (hd 2)
+  have hu' : D ≤ (L : ℤ) ^ 9 := by
+    rw [show (9 : ℕ) = 3 * 3 by rfl, pow_mul, pow_succ, sq]
+    exact mul_le_mul (mul_le_mul (hu 0) (hu 1) (hd 1).le (by positivity))
+      (hu 2) (hd 2).le (by positivity)
+  have hle := (Int.le_of_dvd (by positivity) he).trans (mul_le_mul_of_nonneg_left hu' (by decide))
+  exact hl.not_ge (by exact_mod_cast hle)
+
+end ParabolicSlices
+
+section OrbitSlices
+
+private theorem three_times {F : Finset ℕ} (h : 2 < F.card) :
+    ∃ a ∈ F, ∃ b ∈ F, ∃ c ∈ F, a < b ∧ b < c := by
+  let e := F.orderEmbOfFin rfl
+  let i : Fin F.card := ⟨0, by omega⟩
+  let j : Fin F.card := ⟨1, by omega⟩
+  let k : Fin F.card := ⟨2, h⟩
+  exact ⟨e i, F.orderEmbOfFin_mem rfl _, e j, F.orderEmbOfFin_mem rfl _,
+    e k, F.orderEmbOfFin_mem rfl _, e.strictMono (show i < j from Fin.mk_lt_mk.mpr (by decide)),
+    e.strictMono (show j < k from Fin.mk_lt_mk.mpr (by decide))⟩
+
+/- Average the indicator of A along each segment of L+1 consecutive powers.
+Three visits would give two returns from the first point visited. -/
+private theorem sparse_card_le {X : Type} [Fintype X] [MulAction Gamma X]
+    (A : Finset X) (L : ℕ) (g : Gamma)
+    (h : ∀ x ∈ A, ∀ a b : ℕ, 0 < a → a < b → b ≤ L →
+      g ^ a • x ∈ A → g ^ b • x ∈ A → False) :
+    A.card * (L + 1) ≤ Fintype.card X * 2 := by
+  let I := Finset.range (L + 1)
+  have he (m : ℕ) : ∑ x : X, (if g ^ m • x ∈ A then 1 else 0 : ℕ) = A.card := by
+    exact (Equiv.sum_comp (MulAction.toPerm (g ^ m))
+      (fun x : X => if x ∈ A then 1 else (0 : ℕ))).trans (by simp)
+  calc
+    _ = ∑ m ∈ I, ∑ x : X, (if g ^ m • x ∈ A then 1 else 0 : ℕ) := by simp [he, I, mul_comm]
+    _ ≤ ∑ _ : X, 2 := by
+      rw [Finset.sum_comm]
+      refine Finset.sum_le_sum fun x _ => ?_
+      rw [Finset.sum_boole, Nat.cast_id]
+      by_contra! hc
+      obtain ⟨a, ha, b, hb, c, hc, hab, hbc⟩ := three_times hc
+      obtain ⟨-, ha⟩ := Finset.mem_filter.mp ha
+      obtain ⟨-, hb⟩ := Finset.mem_filter.mp hb
+      obtain ⟨hc', hc⟩ := Finset.mem_filter.mp hc
+      have hcl := Finset.mem_range.mp hc'
+      apply h _ ha (b - a) (c - a) (by omega) (by omega) (by omega)
+      · rwa [← mul_smul, ← pow_add, Nat.sub_add_cancel hab.le]
+      · rwa [← mul_smul, ← pow_add, Nat.sub_add_cancel (hab.trans hbc).le]
+    _ = _ := by simp
+
+private def orbitVecMod (v : Fin 4 → ℤ) (q : ℕ) (g : Gamma) : Fin 4 → ZMod q :=
+  (Sec2.reduceMod q g).val.mulVec (fun i => (v i : ZMod q))
+
+private theorem coset_eq_iff_orbitVecMod_eq {v : Fin 4 → ℤ} {q : ℕ} {g h : Gamma} :
+    (QuotientGroup.mk g : Gamma ⧸ stabilizerMod v q) = QuotientGroup.mk h ↔
+      orbitVecMod v q g = orbitVecMod v q h := by
+  rw [QuotientGroup.eq, mem_stabilizerMod_iff]
+  unfold orbitVecMod
+  let w := fun i => (v i : ZMod q)
+  have aux (a b : Gamma) :
+      (Sec2.reduceMod q a).val.mulVec ((Sec2.reduceMod q b).val.mulVec w) =
+      (Sec2.reduceMod q (a * b)).val.mulVec w := by
+    rw [Matrix.mulVec_mulVec, map_mul, Units.val_mul]
+  constructor
+  · intro he
+    have e := congrArg (Sec2.reduceMod q g).val.mulVec he
+    rw [aux, mul_inv_cancel_left] at e
+    exact e.symm
+  · intro he
+    rw [← aux, ← he, aux, inv_mul_cancel, map_one, Units.val_one, Matrix.one_mulVec]
+
+private theorem stabilizer_index_le (v : Fin 4 → ℤ) {q : ℕ} (hq : 1 ≤ q) :
+    (stabilizerMod v q).index ≤ q ^ 4 := by
+  let H := stabilizerMod v q
+  have : NeZero q := ⟨by omega⟩
+  have : H.FiniteIndex := finiteIndex_of_GammaCong_le hq (GammaCong_le_stabilizerMod v q)
+  let : Fintype (Gamma ⧸ H) := Subgroup.fintypeQuotientOfFiniteIndex
+  have hi : Function.Injective (fun x : Gamma ⧸ H => orbitVecMod v q x.out) := by
+    intro x y h
+    have he := coset_eq_iff_orbitVecMod_eq.mpr h
+    rwa [QuotientGroup.out_eq', QuotientGroup.out_eq'] at he
+  rw [Subgroup.index_eq_card, Nat.card_eq_fintype_card]
+  simpa [Fintype.card_fun, ZMod.card] using Fintype.card_le_of_injective _ hi
+
+private noncomputable def orbitSlice (v : Fin 4 → ℤ) (q : ℕ) (r : ℤ)
+    [Fintype (Gamma ⧸ stabilizerMod v q)] : Finset (Gamma ⧸ stabilizerMod v q) :=
+  Finset.univ.filter fun x => orbitVecMod v q x.out 0 = (r : ZMod q)
+
+private theorem mem_orbitSlice {v : Fin 4 → ℤ} {q : ℕ} {r : ℤ}
+    [Fintype (Gamma ⧸ stabilizerMod v q)] (g : Gamma) :
+    QuotientGroup.mk g ∈ orbitSlice v q r ↔ (q : ℤ) ∣ vGamma v g 0 - r := by
+  have he := coset_eq_iff_orbitVecMod_eq.mp (QuotientGroup.out_eq'
+    (QuotientGroup.mk g : Gamma ⧸ stabilizerMod v q))
+  have ha : orbitVecMod v q g 0 = (vGamma v g 0 : ZMod q) := by
+    simp only [orbitVecMod, Sec2.reduceMod_apply_val, vGamma, Matrix.mulVec, dotProduct,
+      RingHom.mapMatrix_apply, Matrix.map_apply, eq_intCast]
+    push_cast
+    rfl
+  simp only [orbitSlice, Finset.mem_filter, Finset.mem_univ, true_and, he, ha]
+  rw [← sub_eq_zero, ← Int.cast_sub, ZMod.intCast_zmod_eq_zero_iff_dvd]
+
+/- Cover the slice by three sets according to which parabolic has at most
+one positive return to the slice in L steps. Each set can be averaged using
+its own parabolic, even when the choice varies from point to point. -/
+private theorem orbitSlice_card_mul_length_le {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v)
+    {q L : ℕ} (hl : 8 * L ^ 9 < q) (r : ℤ) [Fintype (Gamma ⧸ stabilizerMod v q)] :
+    (orbitSlice v q r).card * (L + 1) ≤ 6 * (stabilizerMod v q).index := by
+  let A := orbitSlice v q r
+  let S (j : Fin 3) := A.filter fun x => ∀ a b : ℕ, 0 < a → a < b → b ≤ L →
+    parabolic j ^ a • x ∈ A → parabolic j ^ b • x ∈ A → False
+  have cover : A ⊆ Finset.univ.biUnion S := by
+    intro x hx
+    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
+    obtain ⟨j, hj⟩ := sparse_cycle (primitive_act hv g) hl
+    refine Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ _, Finset.mem_filter.mpr ⟨hx, ?_⟩⟩
+    have aux (m : ℕ) (hm : parabolic j ^ m • QuotientGroup.mk g ∈ A) :
+        (q : ℤ) ∣ vGamma (vGamma v g) (parabolic j ^ m) 0 - vGamma v g 0 := by
+      have h₁ := (mem_orbitSlice (v := v) (q := q) (r := r) (parabolic j ^ m * g)).mp hm
+      have h₂ := (mem_orbitSlice (v := v) (q := q) (r := r) g).mp hx
+      rw [act_mul] at h₁
+      simpa only [sub_sub_sub_cancel_right] using dvd_sub h₁ h₂
+    exact fun a b ha hab hb h₁ h₂ => hj a b ha hab hb (aux a h₁) (aux b h₂)
+  have hc (j : Fin 3) : (S j).card * (L + 1) ≤ (stabilizerMod v q).index * 2 := by
+    rw [Subgroup.index_eq_card, Nat.card_eq_fintype_card]
+    refine sparse_card_le _ _ (parabolic j) ?_
+    intro x hx a b ha hab hb h₁ h₂
+    exact (Finset.mem_filter.mp hx).2 a b ha hab hb (Finset.mem_filter.mp h₁).1
+      (Finset.mem_filter.mp h₂).1
+  calc
+    _ ≤ (∑ j, (S j).card) * (L + 1) :=
+      Nat.mul_le_mul_right _ ((Finset.card_le_card cover).trans Finset.card_biUnion_le)
+    _ ≤ ∑ _ : Fin 3, (stabilizerMod v q).index * 2 := by
+      rw [Finset.sum_mul]
+      exact Finset.sum_le_sum fun j _ => hc j
+    _ = _ := by simp; ring
+
+private theorem orbitSlice_card_mul_rpow_le {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v)
+    {q : ℕ} (hq : 1 ≤ q) (r : ℤ) [Fintype (Gamma ⧸ stabilizerMod v q)] :
+    (orbitSlice v q r).card * (q : ℝ) ^ (1 / 9 : ℝ) ≤ 12 * (stabilizerMod v q).index := by
+  let L := ⌊(q : ℝ) ^ (1 / 9 : ℝ) / 2⌋₊
+  have hq' : (0 : ℝ) < q := by exact_mod_cast hq
+  have hl : 8 * L ^ 9 < q := by
+    have hle : (L : ℝ) ≤ (q : ℝ) ^ (1 / 9 : ℝ) / 2 := Nat.floor_le (by positivity)
+    have he : ((q : ℝ) ^ (1 / 9 : ℝ)) ^ 9 = q := by
+      rw [← Real.rpow_mul_natCast hq'.le]
+      norm_num
+    have hpow := pow_le_pow_left₀ (Nat.cast_nonneg L) hle 9
+    rw [div_pow, he] at hpow
+    exact_mod_cast (show 8 * (L : ℝ) ^ 9 < q by linarith)
+  have hu : (q : ℝ) ^ (1 / 9 : ℝ) / 2 < (L : ℝ) + 1 := Nat.lt_floor_add_one _
+  have hc : ((orbitSlice v q r).card : ℝ) * (L + (1 : ℝ)) ≤ 6 * (stabilizerMod v q).index :=
+    by exact_mod_cast orbitSlice_card_mul_length_le hv hl r
+  linarith only [hc, mul_le_mul_of_nonneg_left hu.le (Nat.cast_nonneg (α := ℝ) (orbitSlice v q r).card)]
+
+end OrbitSlices
+
+section CongruenceCount
+
+private theorem coset_fiber_card (H : Subgroup Gamma) (g : Gamma) (x : Gamma ⧸ H) (Y : ℝ) :
+    ((gammaBall Y).filter fun h => QuotientGroup.mk (g * h) = x).card =
+    {u : H | frobNormInt ((g⁻¹ * x.out) * u.val).val.val < Y}.ncard := by
+  rw [← Set.ncard_coe_finset, eq_comm]
+  refine Set.ncard_congr (fun u _ => (g⁻¹ * x.out) * u.val) ?_ ?_ ?_
+  · intro u hu
+    refine Finset.mem_filter.mpr ⟨mem_gammaBall.mpr hu, ?_⟩
+    rw [← mul_assoc, mul_inv_cancel_left, QuotientGroup.mk_mul_of_mem _ u.property,
+      QuotientGroup.out_eq']
+  · intro a b _ _ h
+    exact Subtype.ext (mul_left_cancel h)
+  · intro b hb
+    obtain ⟨hb, he⟩ := Finset.mem_filter.mp hb
+    have hm : x.out⁻¹ * (g * b) ∈ H :=
+      QuotientGroup.eq.mp ((QuotientGroup.out_eq' x).trans he.symm)
+    have he' : g⁻¹ * x.out * (x.out⁻¹ * (g * b)) = b := by
+      rw [mul_assoc, mul_inv_cancel_left, inv_mul_cancel_left]
+    refine ⟨⟨_, hm⟩, ?_, he'⟩
+    change frobNormInt (g⁻¹ * x.out * (x.out⁻¹ * (g * b))).val.val < Y
+    rw [he']
+    exact mem_gammaBall.mp hb
+
+private theorem count_fibers {α β : Type} [DecidableEq β] (F : Finset α) (S : Finset β)
+    (f : α → β) (hf : ∀ x ∈ F, f x ∈ S) {M : ℝ}
+    (hm : ∀ b ∈ S, ((F.filter fun x => f x = b).card : ℝ) ≤ M) :
+    (F.card : ℝ) ≤ S.card * M := by
+  rw [Finset.card_eq_sum_card_fiberwise (show Set.MapsTo f ↑F ↑S from hf), Nat.cast_sum]
+  simpa only [Finset.sum_const, nsmul_eq_mul] using Finset.sum_le_sum hm
+
+/- Group h by the coset of g*h. The fraction of cosets in the slice saves
+the same power of q in the main term and in the sum of the errors. -/
+private theorem count_slice_in_ball (hδ : 0 < Sec3.delta) {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v)
+    {q : ℕ} (hq : 1 ≤ q) (r : ℤ) (g : Gamma) (F : Finset Gamma) {Y E : ℝ}
+    (hy : 1 ≤ Y) (he : 0 ≤ E)
+    (hf : ∀ h ∈ F, frobNormInt h.val.val < Y ∧ (q : ℤ) ∣ vGamma v (g * h) 0 - r)
+    (hc : ∀ x : Gamma ⧸ stabilizerMod v q,
+      (((gammaBall Y).filter fun h => QuotientGroup.mk (g * h) = x).card : ℝ) ≤
+        (gammaBall Y).card / ((stabilizerMod v q).index : ℝ) + E) :
+    F.card * (q : ℝ) ^ (1 / 9 : ℝ) ≤
+      12 * ((16384 : ℝ) ^ Sec3.delta * Y ^ Sec3.delta + (q : ℝ) ^ 4 * E) := by
+  let H := stabilizerMod v q
+  have : H.FiniteIndex := finiteIndex_of_GammaCong_le hq (GammaCong_le_stabilizerMod v q)
+  let : Fintype (Gamma ⧸ H) := Subgroup.fintypeQuotientOfFiniteIndex
+  let S := orbitSlice v q r
+  let M := (gammaBall Y).card / (H.index : ℝ) + E
+  have hM : 0 ≤ M := by unfold M; positivity
+  have hcard : (F.card : ℝ) ≤ S.card * M := by
+    refine count_fibers F S (fun h => QuotientGroup.mk (g * h))
+      (fun h hh => (mem_orbitSlice _).mpr (hf h hh).2) ?_
+    intro x _
+    refine le_trans (Nat.cast_le.mpr (Finset.card_le_card ?_)) (hc x)
+    intro h hh
+    obtain ⟨hh, h'⟩ := Finset.mem_filter.mp hh
+    exact Finset.mem_filter.mpr ⟨mem_gammaBall.mpr (hf h hh).1, h'⟩
+  have hi : (0 : ℝ) < H.index := by
+    exact_mod_cast index_pos_of_GammaCong_le hq (GammaCong_le_stabilizerMod v q)
+  have hi' : (H.index : ℝ) ≤ (q : ℝ) ^ 4 := by exact_mod_cast stabilizer_index_le v hq
+  calc
+    _ ≤ S.card * M * (q : ℝ) ^ (1 / 9 : ℝ) := mul_le_mul_of_nonneg_right hcard (by positivity)
+    _ = S.card * (q : ℝ) ^ (1 / 9 : ℝ) * M := by ring
+    _ ≤ 12 * H.index * M := mul_le_mul_of_nonneg_right (orbitSlice_card_mul_rpow_le hv hq r) hM
+    _ = 12 * ((gammaBall Y).card + H.index * E) := by
+      rw [mul_assoc, show (H.index : ℝ) * M = (gammaBall Y).card + H.index * E by
+        unfold M; rw [mul_add, mul_div_cancel₀ _ hi.ne']]
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (add_le_add (ball_card_le_rpow hδ hy) (mul_le_mul_of_nonneg_right hi' he)) (by norm_num)
+
+private theorem small_modulus_error {t Y : ℝ} (hy : 1 ≤ Y)
+    {q : ℕ} (hq : 1 ≤ q) (hcut : (q : ℝ) ≤ 1920 * Y ^ ((Sec3.delta - t) / 5)) :
+    (q : ℝ) ^ 4 * Y ^ t ≤ 1920 ^ 5 * Y ^ Sec3.delta := by
+  have hq' : (1 : ℝ) ≤ q := by exact_mod_cast hq
+  have hY : 0 < Y := by linarith
+  calc
+    _ ≤ (1920 * Y ^ ((Sec3.delta - t) / 5)) ^ 5 * Y ^ t :=
+      mul_le_mul_of_nonneg_right ((pow_le_pow_right₀ hq' (by decide : 4 ≤ 5)).trans
+        (pow_le_pow_left₀ (by positivity) hcut _)) (by positivity)
+    _ = _ := by
+      rw [mul_pow, ← Real.rpow_mul_natCast hY.le, mul_assoc, ← Real.rpow_add hY]
+      congr 2
+      push_cast
+      ring
+
+/- The estimate must be uniform in both the left translate and the primitive
+vector, since the vector produced by the lifting argument depends on the fiber. -/
+private def UniformSliceBound (t K : ℝ) : Prop :=
+    ∀ Y : ℝ, 1 ≤ Y →
+      ∀ q : ℕ, 1 ≤ q → (q : ℝ) ≤ 1920 * Y ^ ((Sec3.delta - t) / 5) →
+      ∀ v : Fin 4 → ℤ, IsPrimitiveQuadruple v → ∀ r : ℤ, ∀ g : Gamma,
+      ∀ F : Finset Gamma,
+        (∀ h ∈ F, frobNormInt h.val.val < 2 * Y ∧ (q : ℤ) ∣ vGamma v (g * h) 0 - r) →
+        F.card * (q : ℝ) ^ (1 / 9 : ℝ) ≤ K * Y ^ Sec3.delta
+
+private theorem small_modulus_bound (hδ : 0 < Sec3.delta) {t : ℝ} (h51 : Sec3.At53 t) :
+    ∃ K : ℝ, 0 < K ∧ UniformSliceBound t K := by
+  obtain ⟨B, Y₀, hB, hy₀, hc⟩ := h51
+  have hy₀' : 0 < Y₀ := by linarith
+  -- Enlarge the ball so (5.3) applies even when 2Y is below its threshold.
+  let D := 2 * Y₀
+  have hd : 0 < D := by unfold D; positivity
+  refine ⟨12 * (16384 ^ Sec3.delta * D ^ Sec3.delta + 1920 ^ 5 * (B * D ^ t)),
+    by positivity, ?_⟩
+  intro Y hy q hq hcut v hv r g F hf
+  have hy' : 0 < Y := by linarith
+  have h₁ : Y₀ ≤ D * Y := by unfold D; nlinarith
+  have h₂ : 2 * Y ≤ D * Y := by unfold D; nlinarith
+  let H := stabilizerMod v q
+  have h₃ := hc (D * Y) h₁ q hq H (GammaCong_le_stabilizerMod v q)
+  have hball := count_slice_in_ball hδ hv hq r g F (hy₀.trans h₁) (E := B * (D * Y) ^ t)
+    (by positivity) (fun h hh => ⟨(hf h hh).1.trans_le h₂, (hf h hh).2⟩)
+  apply le_trans (hball ?_)
+  · rw [Real.mul_rpow hd.le hy'.le, Real.mul_rpow hd.le hy'.le]
+    have herr := mul_le_mul_of_nonneg_right (small_modulus_error hy hq hcut)
+      (show 0 ≤ B * D ^ t by positivity)
+    linarith only [herr]
+  · intro x
+    have hh := (abs_le.mp (h₃ (g⁻¹ * x.out) true)).2
+    rw [coset_fiber_card, show (gammaBall (D * Y)).card =
+        {γ : Gamma | frobNormInt γ.val.val < D * Y}.ncard from
+      (Set.ncard_eq_toFinset_card _ (Sec3.finite_frobNormInt_lt _)).symm]
+    exact sub_le_iff_le_add'.mp hh
+
+end CongruenceCount
+
+section Dispersion
+
+/- The factor 1920 in the cutoff is 120 times 2^4. It covers the doubling
+of the radius in the determinant bound even at the smallest scales. -/
+private theorem large_modulus_threshold {t Y Z : ℝ} (ht : t < Sec3.delta) (hy : 1 ≤ Y)
+    (hz : Z = Y ^ expC t) {q : ℕ}
+    (hq : 1920 * Z ^ ((Sec3.delta - t) / 5) < (q : ℝ)) :
+    120 * (2 * Y) ^ 4 < (q : ℝ) := by
+  have he : expC t * ((Sec3.delta - t) / 5) = 10 ^ 30 / 5 := by
+    have hn := (sub_pos.mpr ht).ne'
+    unfold expC
+    field_simp
+  rw [hz, ← Real.rpow_mul (by linarith : 0 ≤ Y), he] at hq
+  have hpow : Y ^ 4 ≤ Y ^ ((10 : ℝ) ^ 30 / 5) := by
+    rw [← Real.rpow_natCast]
+    exact Real.rpow_le_rpow_of_exponent_le hy (by norm_num)
+  linarith only [hq, hpow]
+
+private theorem large_modulus_bound {t K : ℝ} (ht : t < Sec3.delta) (hK : UniformSliceBound t K)
+    {Y : ℝ} (hy : 1 ≤ Y) {q : ℕ} (hq : 120 * (2 * Y) ^ 4 < (q : ℝ))
+    {W : ℝ} (hw : W ≤ (Y ^ ((Sec3.delta - t) / 5)) ^ (1 / 9 : ℝ))
+    {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v) (r : ℤ) (F : Finset Gamma)
+    (hf : ∀ g ∈ F, frobNormInt g.val.val < 2 * Y ∧ (q : ℤ) ∣ vGamma v g 0 - r) :
+    F.card * W ≤ 2 * K * Y ^ Sec3.delta := by
+  obtain ⟨v', z, hv', he⟩ := claim_5_18 v hv q r (2 * Y) (by linarith) hq
+  let U := Y ^ ((Sec3.delta - t) / 5)
+  have hu : 1 ≤ U := Real.one_le_rpow hy (by linarith)
+  let m := ⌊U⌋₊
+  have hm : 1 ≤ m := Nat.floor_pos.mpr hu
+  have hm' : (1 : ℝ) ≤ m := by exact_mod_cast hm
+  have hlo : (m : ℝ) ≤ U := Nat.floor_le (by linarith)
+  have hhi : U ≤ 2 * (m : ℝ) := by
+    have h : U < (m : ℝ) + 1 := Nat.lt_floor_add_one _
+    linarith
+  have hw' : W ≤ 2 * (m : ℝ) ^ (1 / 9 : ℝ) := by
+    refine hw.trans ((Real.rpow_le_rpow (by linarith : 0 ≤ U) hhi (by norm_num :
+      (0 : ℝ) ≤ 1 / 9)).trans ?_)
+    rw [Real.mul_rpow (by norm_num) (by positivity)]
+    refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+    exact (Real.rpow_le_rpow_of_exponent_le (by norm_num : (1 : ℝ) ≤ 2)
+      (by norm_num : (1 / 9 : ℝ) ≤ 1)).trans (by rw [Real.rpow_one])
+  have hcount := hK Y hy m hm (show (m : ℝ) ≤ 1920 * U by linarith) v' hv' z 1 F
+  have hres : ∀ g ∈ F, frobNormInt g.val.val < 2 * Y ∧ (m : ℤ) ∣ vGamma v' (1 * g) 0 - z := by
+    intro g hg
+    obtain ⟨hg, hd⟩ := hf g hg
+    simp only [stdInner_eVec] at he
+    exact ⟨hg, by rw [one_mul, he g hg hd, sub_self]; exact dvd_zero _⟩
+  linarith only [hcount hres, mul_le_mul_of_nonneg_left hw' (Nat.cast_nonneg (α := ℝ) F.card)]
+
+/- Count pairs by one projection and apply the saving W to each fiber.
+The two choices of projection give the two orders of summation in (5.13). -/
+private theorem count_pairs_by_projection (hδ : 0 < Sec3.delta) {K Y Z : ℝ}
+    (hk : 0 < K) (hy : 1 ≤ Y) (hz : 1 ≤ Z) (W : ℝ)
+    (F : Finset (Gamma × Gamma)) (π ρ : Gamma × Gamma → Gamma)
+    (hinj : ∀ p p', π p = π p' → ρ p = ρ p' → p = p')
+    (hf : ∀ p ∈ F, frobNormInt (π p).val.val < 2 * Y)
+    (hrow : ∀ a : Gamma, ∀ A : Finset Gamma,
+      (∀ b ∈ A, ∃ p ∈ F, π p = a ∧ ρ p = b) →
+      A.card * W ≤ K * Z ^ Sec3.delta) :
+    F.card * W ≤ (16384 ^ Sec3.delta * 2 ^ Sec3.delta * K) * (Y * Z) ^ Sec3.delta := by
+  let B := gammaBall (2 * Y)
+  have hy' : 0 < Y := by linarith
+  have hz' : 0 < Z := by linarith
+  have hmaps : Set.MapsTo π ↑F ↑B := fun p hp => mem_gammaBall.mpr (hf p hp)
+  rw [Finset.card_eq_sum_card_fiberwise hmaps, Nat.cast_sum, Finset.sum_mul]
+  calc
+    _ ≤ ∑ _ ∈ B, K * Z ^ Sec3.delta := by
+      refine Finset.sum_le_sum fun a _ => ?_
+      let D := F.filter fun p => π p = a
+      have hi : Set.InjOn ρ ↑D := by
+        intro p hp p' hp' he
+        exact hinj _ _ ((Finset.mem_filter.mp hp).2.trans (Finset.mem_filter.mp hp').2.symm) he
+      rw [← Finset.card_image_of_injOn hi]
+      apply hrow a
+      intro b hb
+      obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hb
+      exact ⟨p, (Finset.mem_filter.mp hp).1, (Finset.mem_filter.mp hp).2, rfl⟩
+    _ = B.card * (K * Z ^ Sec3.delta) := by rw [Finset.sum_const, nsmul_eq_mul]
+    _ ≤ 16384 ^ Sec3.delta * (2 * Y) ^ Sec3.delta * (K * Z ^ Sec3.delta) :=
+      mul_le_mul_of_nonneg_right (ball_card_le_rpow hδ (by linarith)) (by positivity)
+    _ = _ := by
+      rw [Real.mul_rpow (by norm_num : (0 : ℝ) ≤ 2) hy'.le, Real.mul_rpow hy'.le hz'.le]
+      ring
+
+private theorem dispersion_two_ranges {t K : ℝ} (ht : t ∈ Set.Ioo 0 Sec3.delta)
+    (hk : 0 < K) (hK : UniformSliceBound t K) {Y Z : ℝ} (hy : 1 ≤ Y)
+    (hZ : Z = Y ^ expC t) {q : ℕ} (hq : 1 ≤ q) {W : ℝ}
+    (hw₁ : W ≤ (q : ℝ) ^ (1 / 9 : ℝ))
+    (hw₂ : W ≤ (Y ^ ((Sec3.delta - t) / 5)) ^ (1 / 9 : ℝ))
+    {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v) (r : ℤ) (F : Finset (Gamma × Gamma))
+    (hf : ∀ p ∈ F, frobNormInt p.1.val.val < 2 * Y ∧ frobNormInt p.2.val.val < 2 * Z ∧
+      (q : ℤ) ∣ vGamma v (p.1 * p.2) 0 - r) :
+    F.card * W ≤ (16384 ^ Sec3.delta * 2 ^ Sec3.delta * (2 * K)) * (Y * Z) ^ Sec3.delta := by
+  have hδ := ht.1.trans ht.2
+  have hz : 1 ≤ Z := hZ.symm ▸ Real.one_le_rpow hy (expC_pos ht.2).le
+  rcases le_or_gt (q : ℝ) (1920 * Z ^ ((Sec3.delta - t) / 5)) with hcut | hcut
+  · refine count_pairs_by_projection hδ (by positivity) hy hz W F Prod.fst Prod.snd
+      (fun _ _ h h' => Prod.ext h h') (fun p hp => (hf p hp).1) ?_
+    intro a A ha
+    have hcount : A.card * (q : ℝ) ^ (1 / 9 : ℝ) ≤ K * Z ^ Sec3.delta := by
+      apply hK Z hz q hq hcut v hv r a A
+      intro b hb
+      obtain ⟨p, hp, rfl, rfl⟩ := ha b hb
+      exact (hf p hp).2
+    have hZ' : 0 < Z := by linarith
+    exact (mul_le_mul_of_nonneg_left hw₁ (Nat.cast_nonneg _)).trans
+      (hcount.trans (mul_le_mul_of_nonneg_right (by linarith) (by positivity)))
+  · rw [mul_comm Y Z]
+    refine count_pairs_by_projection hδ (by positivity) hz hy W F Prod.snd Prod.fst
+      (fun _ _ h h' => Prod.ext h' h) (fun p hp => (hf p hp).2.1) ?_
+    intro b A hb
+    apply large_modulus_bound ht.2 hK hy (large_modulus_threshold ht.2 hy hZ hcut) hw₂
+      (primitive_act hv b) r A
+    intro a ha
+    obtain ⟨p, hp, rfl, rfl⟩ := hb a ha
+    rw [← act_mul]
+    exact ⟨(hf p hp).1, (hf p hp).2.2⟩
+
+end Dispersion
+
 /-- Paper: §5.1, Lemma 5.2, eqs. (5.11)–(5.12), pp. 23–26 (REGULAR theorem — NOT a
 `standard_result`).
 Given any congruence ball-counting exponent $\Theta_0 \in (0, \delta)$ satisfying `Sec3.At53 Θ₀`,
@@ -676,13 +1605,14 @@ every fixed primitive root quadruple `v₀` and coordinate swap `v := Sec3.swapC
 every `1 ≤ q < N`, and every residue `r : ℤ`,
 $$\sum_{\gamma \in \mathfrak{F}_T} \mathbf{1}_{\{\langle e_1, \gamma v \rangle \equiv r \pmod q\}}
   \le B \cdot \frac{T^\delta}{q^{\eta_0}}.$$
-Proposed proof route (open `sorry` for provers): via `claim_5_18` (Case 2) and modular orbit/slice
-bounds in Case 1 (either prime-power orbit/slice bounds over `2^a`, `3^b`, and `p ≥ 5` with a
-cutoff strictly below $T_2^{(\delta - \Theta_0)/3}$, or the elementary parabolic-cycle bound giving
-fraction $\ll q^{-1/12}$ on first-coordinate slices with cutoff $q = T_2^{(\delta - \Theta_0)/5}$).
+The two ranges are separated at $1920 T_2^{(\delta-\Theta_0)/5}$. In the first, short
+parabolic cycles give a uniform $O(q^{-1/9})$ bound on the fraction of the orbit in a slice.
+In the second, apply `claim_5_18` and use the same bound at the auxiliary modulus
+$\lfloor T_1^{(\delta-\Theta_0)/5}\rfloor$. The ball upper bound follows from the
+free-product structure and the definition of the critical exponent.
 Deviation: E-207, E-512, E-513. Stated for every primitive root quadruple and its four coordinate
 swaps `Sec3.swapCoord j v₀` (`E-207`), explicitly bounding $\eta_0 < 1$ (needed for eq. (6.3));
-the proposed route bypasses the false eqs. (5.15)–(5.16) (`E-512`) and pp. 24–25 Nullstellensatz
+the proof bypasses the false eqs. (5.15)–(5.16) (`E-512`) and pp. 24–25 Nullstellensatz
 step (`E-513`). -/
 theorem lemma_5_2 (Θ₀ : ℝ) (hΘ₀ : Θ₀ ∈ Set.Ioo 0 Sec3.delta) (h51 : Sec3.At53 Θ₀) :
     ∃ η₀ : ℝ, η₀ ∈ Set.Ioo 0 1 ∧
@@ -695,7 +1625,44 @@ theorem lemma_5_2 (Θ₀ : ℝ) (hΘ₀ : Θ₀ ∈ Set.Ioo 0 Sec3.delta) (h51 :
         (((Sec3.familyPairs v P N).filter fun p =>
             (q : ℤ) ∣ (Sec5b.tag v p).shift - r).card : ℝ) ≤
           B * Sec3.paramT N ^ Sec3.delta / (q : ℝ) ^ η₀ := by
-  sorry
+  obtain ⟨K, hk, hK⟩ := small_modulus_bound (hΘ₀.1.trans hΘ₀.2) h51
+  let a := (Sec3.delta - Θ₀) / 5
+  let e := (1 / 100 : ℝ) * (1 / (1 + expC Θ₀)) * a * (1 / 9)
+  -- N^e equals (T₁^a)^(1/9), the saving available after lifting.
+  let η := min (1 / 9 : ℝ) e
+  have ha : 0 < a := div_pos (sub_pos.mpr hΘ₀.2) (by norm_num)
+  have he : 0 < e := by
+    have := expC_pos hΘ₀.2
+    unfold e
+    positivity
+  have hη : 0 < η := lt_min (by norm_num) he
+  refine ⟨η, ⟨hη, lt_of_le_of_lt (min_le_left _ _) (by norm_num)⟩, ?_⟩
+  intro P hP v₀ hv₀ j v
+  have hv : IsPrimitiveQuadruple v := (isPrimitivePositiveNull_swapCoord hv₀ j).2.1
+  refine ⟨16384 ^ Sec3.delta * 2 ^ Sec3.delta * (2 * K), by positivity, ?_⟩
+  intro N hN q hq hqN r
+  have hn : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  have hq' : (1 : ℝ) ≤ q := by exact_mod_cast hq
+  have hn' : 0 ≤ (N : ℝ) := by positivity
+  have ht : 1 ≤ Sec3.paramT N := Real.one_le_rpow hn (by norm_num)
+  have hy : 1 ≤ P.T₁ N := Real.one_le_rpow ht (by have := P.C_pos; positivity)
+  have hz : P.T₂ N = P.T₁ N ^ expC Θ₀ := by rw [← hP]; rfl
+  have hw₁ : (q : ℝ) ^ η ≤ (q : ℝ) ^ (1 / 9 : ℝ) :=
+    Real.rpow_le_rpow_of_exponent_le hq' (min_le_left _ _)
+  have hw₂ : (q : ℝ) ^ η ≤ (P.T₁ N ^ a) ^ (1 / 9 : ℝ) := by
+    calc
+      _ ≤ (N : ℝ) ^ η := Real.rpow_le_rpow (by positivity) (by exact_mod_cast hqN.le) hη.le
+      _ ≤ (N : ℝ) ^ e := Real.rpow_le_rpow_of_exponent_le hn (min_le_right _ _)
+      _ = _ := by
+        unfold e Sec3.CircleParams.T₁ Sec3.paramT
+        rw [hP, Real.rpow_mul hn', Real.rpow_mul hn', Real.rpow_mul hn']
+  have hqpos : 0 < (q : ℝ) := by linarith
+  rw [le_div_iff₀ (by positivity), ← P.T₁_mul_T₂ hn']
+  apply dispersion_two_ranges hΘ₀ hk hK hy hz hq hw₁ hw₂ hv r
+  intro p hp
+  obtain ⟨hp, hd⟩ := Finset.mem_filter.mp hp
+  have ho := Sec3.mem_familyPairs.mp hp
+  exact ⟨ho.2.1.2, ho.2.2.1.2, hd⟩
 
 /-- Paper: §5.1, Lemma 5.2, p. 23.
 The canonical modular-dispersion saving exponent $\eta_0 \in (0, 1)$ extracted from `lemma_5_2`
