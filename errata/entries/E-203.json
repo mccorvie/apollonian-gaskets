@@ -1,0 +1,12 @@
+{
+  "id": "E-203",
+  "chapter": "Sec2",
+  "item": "§2.2, inference to (1.4) after eq. (2.13)",
+  "page": 9,
+  "kind": "false-as-printed",
+  "summary": "Lemma 2.1 evaluates f_gamma(2x, y) for (2x, y) = 1 (always even first input), which does not by itself cover primitive pairs with odd first entry in (1.4).",
+  "evidence": "For Fig. 1 with gamma = I, f_I(1, 0) - a = 21 is odd, whereas eq. (2.12) always yields even values on Fig. 1 because S_j == I (mod 2) and v_0(3) = 28 is even.",
+  "checked_by": ["reviewer-task-1"],
+  "settlement_wording": "Use a positive-definite form and split primitive pairs by parity: for odd-even swap b, d and variables; for odd-odd set (u, v) = (2x+y, y) and use a permuted reflection.",
+  "lean_names": ["Apollonian.Sec2.lemma_2_1_frakFGamma"]
+}

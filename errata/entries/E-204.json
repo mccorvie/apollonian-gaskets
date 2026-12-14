@@ -1,0 +1,18 @@
+{
+  "id": "E-204",
+  "chapter": "Sec2",
+  "item": "§2.3, display for iota_0 and eq. (2.18) for iota",
+  "page": 10,
+  "kind": "false-as-printed",
+  "summary": "The explicit matrix formula for iota_0 : SL(2, C) -> SO_{F~}(R) (and its conjugate iota) is an anti-homomorphism iota_0(gh) = iota_0(h) iota_0(g), not a homomorphism.",
+  "evidence": "For the first two generators g_1, g_2 of Lemma 2.2, g_1 g_2 = [[-6, i], [i, 0]], so entry (0,0) of iota_0(g_1 g_2) is 36 while that of iota_0(g_1) iota_0(g_2) is 4. Refuted outright in Lean as `Apollonian.Sec2.Printed.iota0_isHom_false`.",
+  "checked_by": ["digester-1", "refuter-task-1", "reviewer-task-1"],
+  "settlement_wording": "State that both iota_0 and its conjugate iota reverse products (describing the right action H |-> g^* H g); compose with inversion where a homomorphism is needed.",
+  "lean_names": [
+    "Apollonian.Sec2.iota0",
+    "Apollonian.Sec2.iota0_mul",
+    "Apollonian.Sec2.iota",
+    "Apollonian.Sec2.iota_mul"
+  ],
+  "refutation_name": "Apollonian.Sec2.Printed.iota0_isHom_false"
+}

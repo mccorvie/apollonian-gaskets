@@ -1,0 +1,16 @@
+{
+  "id": "E-201",
+  "chapter": "Sec2",
+  "item": "§2.2, eq. (2.6) (spin map rho)",
+  "page": 7,
+  "kind": "false-as-printed",
+  "summary": "The explicit matrix formula (2.6) for rho : SL_2 -> SO(2,1) is an anti-homomorphism rho(gh) = rho(h) rho(g), not a homomorphism.",
+  "evidence": "For T_1 = [[1,2],[0,1]] and T_2 = [[1,0],[2,1]], entry (1,1) (0-indexed) of rho(T_1 T_2) is 25 while entry (1,1) of rho(T_1) rho(T_2) is 1. Refuted outright in Lean as `Apollonian.Sec2.Printed.spinRho_isHom_false`.",
+  "checked_by": ["digester-1", "refuter-task-1", "reviewer-task-1"],
+  "settlement_wording": "With the column-vector convention, state that the displayed formula satisfies rho(gh) = rho(h) rho(g) (describing a right action H |-> g^t H g); images of subgroups (2.8) are unaffected.",
+  "lean_names": [
+    "Apollonian.Sec2.spinRho",
+    "Apollonian.Sec2.spinRho_mul"
+  ],
+  "refutation_name": "Apollonian.Sec2.Printed.spinRho_isHom_false"
+}

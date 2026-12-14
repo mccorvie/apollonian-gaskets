@@ -1,0 +1,16 @@
+{
+  "id": "E-202",
+  "chapter": "Sec2",
+  "item": "§2.2–§2.3, real double covers rho and iota_0",
+  "page": "7, 10",
+  "kind": "imprecise",
+  "summary": "Over R, the spin maps rho : SL_2(R) -> SO(2,1) and iota_0 : SL_2(C) -> SO_{F~}(R) surject onto the identity components, not the full real special orthogonal groups.",
+  "evidence": "diag(1, -1, 1, -1) lies in the embedded SO(2,1)(R) but would require alpha^2 = -1; -I_4 lies in SO_F(R) and SO_{F~}(R) but cannot be an iota_0-image since entry (0,0) = a^2 + alpha^2 >= 0.",
+  "checked_by": ["reviewer-task-1"],
+  "settlement_wording": "State that on real points the spin maps cover the identity components SO^+(2,1) and SO^+_F(R) with kernels {+-I}.",
+  "lean_names": [
+    "Apollonian.Sec2.spinRho_image",
+    "Apollonian.Sec2.iota0_image",
+    "Apollonian.Sec2.iota_lift"
+  ]
+}

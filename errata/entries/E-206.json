@@ -1,0 +1,16 @@
+{
+  "id": "E-206",
+  "chapter": "Sec2",
+  "item": "Lemma 2.3 (3) (powers of 2)",
+  "page": 11,
+  "kind": "false-as-printed",
+  "summary": "For q = 2^l (l >= 3), Gamma / Gamma(q) is NOT the full preimage of Gamma / Gamma(8) in SO_F(Z/qZ) (under either Gram-matrix or pointwise form preservation).",
+  "evidence": "At l = 4 (q = 16), |Gamma / Gamma(8)| = 64 and |Gamma / Gamma(16)| = 4096 (kernel size 64), whereas the kernel of SO_F(Z/16Z) -> SO_F(Z/8Z) has size 4096 (Gram) or 32768 (pointwise). The explicit matrix W = I + 8(E_{01} + E_{21}) has det 1, preserves both the Gram matrix and F mod 16, and reduces to I mod 8, yet admits no integral or 2-adic lift (since F(W u + 16t) == -32 mod 64 for u = (1,1,0,0)).",
+  "checked_by": ["digester-1", "refuter-task-1", "reviewer-task-1"],
+  "settlement_wording": "Take the full preimage of Gamma / Gamma(8) inside the reductions of the 2-adic group SO_F(Z_2) (2-adically liftable isometries).",
+  "lean_names": [
+    "Apollonian.Sec2.Printed.sixteen_test",
+    "Apollonian.Sec2.Printed.lemma_2_3_3_two_form_false"
+  ],
+  "refutation_name": "Apollonian.Sec2.Printed.lemma_2_3_3_two_false"
+}

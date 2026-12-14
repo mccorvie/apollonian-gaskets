@@ -1,0 +1,15 @@
+{
+  "id": "E-207",
+  "chapter": "Sec2",
+  "item": "Remark 2.4 (p. 11), ensemble R_N (eq. 3.5, p. 12), and singular series S(n) (pp. 38–39)",
+  "page": "11, 12, 38-39",
+  "kind": "false-as-printed",
+  "summary": "Remark 2.4 defines admissible classes using SOME entry of gamma v_0 (mod 24), whereas eq. (3.5) and the singular series on p. 39 fix the fourth entry <e_4, gamma v_0>. Because every reflection S_j == I (mod 2), the fourth entry has fixed parity, causing R_N(n) = 0 and S(n) = 0 for all odd admissible integers in gaskets with even fourth root entry (such as Fig. 1).",
+  "evidence": "For Fig. 1, v_0 = (-11, 21, 24, 28) == (1, 1, 0, 0) (mod 2). Every element of Gamma is == I (mod 2), so <e_4, gamma v_0> is always even (hitting only {0, 4, 12, 16} mod 24). All admissible n == 13 or 21 (mod 24) (1/3 of admissible integers) have R_N(n) = 0 identically and p = 2 Euler factor 1 - 1 + 0 = 0 on p. 39, making Theorems 3.1, 3.2, and 6.1 false as printed for a single fixed e_4 ensemble.",
+  "checked_by": ["reviewer-task-1"],
+  "settlement_wording": "Partition admissible residue classes mod 24 by a witnessing coordinate j in {1, 2, 3, 4}, permute coordinate j into the fourth slot (which normalizes A and preserves the gasket B), and run the circle method for each of the four coordinate slots; Theorem 1.2 follows by taking the union over j = 1, 2, 3, 4.",
+  "lean_names": [
+    "Apollonian.Sec2.remark_2_4",
+    "Apollonian.Sec2.eq_1_1"
+  ]
+}

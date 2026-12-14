@@ -1,0 +1,13 @@
+{
+  "id": "E-205",
+  "chapter": "Sec2",
+  "item": "Lemma 2.3 (2), eq. (2.19)",
+  "page": 11,
+  "kind": "false-as-printed",
+  "summary": "For (q, 6) = 1, Gamma / Gamma(q) is NOT isomorphic to SO_F(Z/qZ): it is the proper spinor-norm kernel (index 2 at every prime p >= 5, index 2^r for r distinct primes >= 5).",
+  "evidence": "At q = 5, |Gamma / Gamma(5)| = 7200 whereas |SO_F(Z/5Z)| = 14400 (and at q = 7, 58800 vs 117600, with -I missing from Gamma / Gamma(7)). Every generator S_i S_j has square spinor norm 1, whereas r_{e_4} r_{(0,1,1,1)} in SO_F(Z/5Z) has nonsquare spinor norm 2.",
+  "checked_by": ["digester-1", "refuter-task-1", "reviewer-task-1"],
+  "settlement_wording": "For (q, 6) = 1, Gamma / Gamma(q) is isomorphic to the spin image of SL_2(Z[i]/(q)) under (2.18) (equivalently the product of the local spin images at prime powers p^l || q).",
+  "lean_names": ["Apollonian.Sec2.Printed.five_test"],
+  "refutation_name": "Apollonian.Sec2.Printed.lemma_2_3_2_false"
+}
