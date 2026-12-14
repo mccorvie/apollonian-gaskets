@@ -1,0 +1,21 @@
+{
+  "id": "E-602",
+  "chapter": "Sec6",
+  "item": "§6 Proof of Theorem 6.2 (unproved uniform bound for S_{Q_0} on non-coprime pairs u >= U > 1)",
+  "page": "38-40",
+  "kind": "gap",
+  "summary": "The proof of Theorem 6.1 (p. 38 bottom) validly uses transitivity of the gamma_0 sum via xi_{x,y} in Xi <= Gamma (Lemma 2.1) to replace <w_{x,y}, gamma_0 v_0> by <e_4, gamma_0 v_0> because full Möbius inversion leaves only coprime pairs (2x, y) = 1. However, the proof of Theorem 6.2 (pp. 39–40) sums over omitted divisors u | (2x, y) with u >= U > 1 and invokes eq. (6.8) without proving a uniform upper bound on |S_{Q_0}(v, w_{x,y}, n)| for non-coprime pairs (2x, y) > 1, where transitivity to e_4 fails.",
+  "evidence": "Proved outright in Lean (`Apollonian.Sec6.noncoprime_obstruction`): on Fig. 1 for every CircleParams P, every SmoothWeight Upsilon, and arbitrarily large N, choosing an odd prime r in (U/2, U) by Bertrand's postulate and x = r a, y = 2 r (a + 1) inside the positive support of Upsilon yields gcd(2x, y) = 2r (so the sole omitted divisor 2r has mu(2r) = 1), n = 24 floor(N/36) + 28 in band N n intersect e4Admissible fig1Root, and 2 < Q_0(N), while w_{x,y} == e_1 (mod 2) gives a_2(fig1Root, w_{x,y}, n) = -1 != +1 = a_2(fig1Root, e_4, n) (matching the base example (x,y,n,q)=(1,2,0,2) in `Apollonian.Sec6.localTerm_two_fig1_wVec12_ne_eVec3`). The gap is closed without transitivity because F(w_{x,y}) = 1 identically for all x, y in Z, yielding the uniform bounds |a_q(v, w_{x,y}, n)| <= 6000 gcd(q, n) / q^2 (`Apollonian.Sec6.abs_localTerm_le`) and |S_{Q_0}(v, w_{x,y}, n)| <= 10000 tau(|n|) <<_eps N^eps for all x, y in Z.",
+  "checked_by": ["reviewer-task-40", "refuter-task-40"],
+  "settlement_wording": "Use transitivity a_q(v, w_{x,y}, n) = a_q(v, e_4, n) only when (2x, y) = 1 (Theorem 6.1). For the difference estimate in Theorem 6.2, establish the uniform absolute bound |a_q(v, w_{x,y}, n)| <= 6000 (q, n) / q^2 and truncated sum bound |S_{Q_0}(v, w_{x,y}, n)| <= 10000 tau(|n|) <<_eps N^eps for all x, y in Z before summing over omitted divisors u >= U.",
+  "lean_names": [
+    "Apollonian.Sec6.localTerm_wVec_eq_eVec_of_coprime",
+    "Apollonian.Sec6.noncoprime_obstruction",
+    "Apollonian.Sec6.localTerm_two_fig1_wVec12_ne_eVec3",
+    "Apollonian.Sec6.abs_localTerm_le",
+    "Apollonian.Sec6.sum_abs_localTerm_Ico_le",
+    "Apollonian.Sec6.abs_partialSingularSeries_le",
+    "Apollonian.Sec6.sum_norm_MN_sub_MNU_le",
+    "Apollonian.Sec6.theorem_6_2"
+  ]
+}

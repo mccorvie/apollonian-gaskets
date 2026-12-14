@@ -1,0 +1,23 @@
+{
+  "id": "E-601",
+  "chapter": "Sec6",
+  "item": "§6 Major arcs, eq. (6.6), singular-series display, and Proofs of Theorems 6.1–6.2",
+  "page": "38-39",
+  "kind": "false-as-printed",
+  "summary": "Multiple errors and slips in §6: (1) p. 39 asserts hat(t) > 0 whereas hat(t) >= 0 vanishes at all nonzero integers (hat(t)(1) = 0), while hat(t)(y) > 2/5 holds on |y| < 1/2; (2) p. 38 cites refuted eq. (2.19) (Lemma 2.3(2), false by index 2, E-205) and eq. (6.6) invokes the false index estimate (5.15) [Gamma : Gamma_tilde(q)] ~ q^2 (actual stabilizer index grows cubically as q^(3+o(1))), although the printed Q_0^4 error in (6.6) can still be recovered by summing over reduced residues first (expanding c_q(t) = sum_{d | (q,t)} d mu(q/d) and applying Lemma 5.3 at level d on the slice <w, z> == n (mod d)), and the trivial bound <= q^4 also suffices with Q_0^6; (3) p. 39's singular-series display prints the undefined subgroup Gamma_0(p^k) instead of the stabilizer Gamma_tilde(p^k) of (5.14) and p. 38; (4) p. 39's Theorem 6.2 display writes sum_{y < X} (contradicting supp(Upsilon) subset [1, 2], which restricts to the weight box X <= 2x, y <= 2X).",
+  "evidence": "At y = 1, hatFnFT 1 = (sin pi / pi)^2 = 0, refuting hat(t) > 0 outright in Lean (`Apollonian.Sec6.Printed.hatFnFT_pos_false`). On Fig. 1, orbit sizes are 10, 270, 7290 mod 3, 9, 27 and 144, 18000 mod 5, 25 (contradicting (5.15)); yet summing over reduced residues r first gives slice counts H_d << d^2 2^(v_2(d)/2) sum_{b | d, b odd} 1/b and sum_{q < Q_0} sum_{d | q} d H_d << Q_0^4, recovering eq. (6.6) (`Apollonian.Sec6.eq_6_6`), while the trivial bound `Apollonian.Sec6.index_stabMod_le` also yields `Apollonian.Sec6.eq_6_6_crude` with Q_0^6. The local factor analysis avoids refuted eq. (2.19) directly via modular null-cone orbits and CRT, and the finite-subsum over n < N (`Apollonian.Sec6.sum_norm_MN_sub_MNU_le`) converges by quadratic tail decay of hatFnFT once y < X is replaced by the weight box X <= 2x, y <= 2X.",
+  "checked_by": ["reviewer-task-40", "refuter-task-40"],
+  "settlement_wording": "Replace hat(t) > 0 with hat(t) >= 0 everywhere (and hat(t)(y) > 2/5 on |y| < 1/2); interpret Gamma_0(p^k) as the stabilizer Gamma_tilde_v(p^k) of (5.14); replace y < X in Theorem 6.2's display by the weight box X <= 2x, y <= 2X; derive eq. (6.6)'s Q_0^4 error by summing over reduced residues first via c_q(t) = sum_{d | (q,t)} d mu(q/d) and Lemma 5.3 on slices mod d (avoiding (5.15)); and evaluate local factors directly without citing eq. (2.19).",
+  "lean_names": [
+    "Apollonian.Sec6.stabMod",
+    "Apollonian.Sec6.index_stabMod_le",
+    "Apollonian.Sec6.localTerm_prime_pow_eq_zero_of_odd",
+    "Apollonian.Sec6.localTerm_prime_ge_five",
+    "Apollonian.Sec6.eq_6_6",
+    "Apollonian.Sec6.eq_6_6_crude",
+    "Apollonian.Sec6.hatFnFT_nonneg",
+    "Apollonian.Sec6.sum_norm_MN_sub_MNU_le",
+    "Apollonian.Sec6.Printed.hatFnFT_pos_false"
+  ],
+  "refutation_name": "Apollonian.Sec6.Printed.hatFnFT_pos_false"
+}
