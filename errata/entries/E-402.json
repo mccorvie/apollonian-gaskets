@@ -1,0 +1,19 @@
+{
+  "id": "E-402",
+  "chapter": "Sec4",
+  "item": "Theorem 4.4, eq. (4.8), p. 19",
+  "page": "19",
+  "kind": "false-as-printed",
+  "summary": "Theorem 4.4 states that any unitary representation (pi, V) of SL(2, C) not weakly containing a complementary series representation with parameter s > Theta (where complementary series parameters are defined on p. 19 as s in (1, 2)) satisfies |<pi(g)v, w>| << ||g||^{-2(2-Theta)} S(v) S(w), omitting exclusion of the trivial representation (s = 2) and leaving the dependence of the implied constant C = C(Theta) on Theta unstated (contrasting with the §1.4 uniform-constant convention).",
+  "evidence": "For Theta = 3/2 and the 1-dimensional trivial representation pi(g) = id on C, pi does not weakly contain any complementary series representation pi_s (s in (1, 2)) because every finite sum of diagonal matrix coefficients of pi is constant while phi_s(a_1) < 1 = phi_s(1) by strict convexity of sinh. Yet for v = w = 1 we have |<pi(a_t) 1, 1>| = 1 and S(1) = 1, while ||a_t||^{-2(2-3/2)} = (e^t + e^{-t})^{-1/2} < 1/C at t = C^2. Dependence of C on Theta also persists after excluding s = 2: at s = Theta = 1 + u (0 < u < 1), a unit spherical vector has Sobolev norm 1 and the ratio of its matrix coefficient to ||a_t||^{-2(2-Theta)} tends to 1/u as t -> infinity. Both the literal §1.4 uniform-constant reading (`Apollonian.Sec4.Printed.theorem_4_4_false`, defined as `Convention44_false`) and the fixed-Theta relaxation (`Apollonian.Sec4.fixedTheta44_false`) are refuted outright in Lean. For Theta >= 2 the bound holds with C = 1 by Cauchy-Schwarz and ||g|| >= sqrt(2) (`Apollonian.Sec4.mixing_all_theta`).",
+  "checked_by": ["digester-9", "reviewer-task-9", "refuter-task-9", "reviewer-task-20", "digester-24"],
+  "settlement_wording": "For fixed Theta > 1 exclude weak containment of all spherical representations with parameter s in (Theta, 2], including the trivial representation at s = 2 when applicable, and note that the implied constant may depend on Theta.",
+  "lean_names": [
+    "Apollonian.Sec4.theorem_4_4",
+    "Apollonian.Sec4.mixing_all_theta",
+    "Apollonian.Sec4.WeaklyContainsSpherical",
+    "Apollonian.Sec4.FixedTheta44",
+    "Apollonian.Sec4.fixedTheta44_false"
+  ],
+  "refutation_name": "Apollonian.Sec4.Printed.theorem_4_4_false"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "E-404",
+  "chapter": "Sec4",
+  "item": "Theorem 4.5, eqs. (4.9)–(4.10), p. 20",
+  "page": "20",
+  "kind": "imprecise",
+  "summary": "Theorem 4.5 writes the leading term of (4.10) as c_delta * mu(Phi) * mu(Psi) * l(I) * T^delta without specifying whether the two K/M factors in (4.9) use opposite boundary identifications. Under one common forward identification of K/M with S^2 via the Hopf map, the outward direction of gamma^{-1} is the antipode -s_2(gamma), so the second marginal has law (-id)_* mu rather than mu (and mu must be based at o = 1K).",
+  "evidence": "For g = k_1 a_t m k_2^{-1} with t > 0, g^{-1} = k_2 m^{-1} w a_t w^{-1} k_1^{-1} where w is the Weyl element, so s_1(g^{-1}) = -s_2(g). On Varju's conjugate Apollonian lift GammaBar (eq. A.2, pp. 52–53), every orbit point gamma * (0, 0, 1) has 0 <= Im z <= 2, so both s_1(gamma) and -s_2(gamma) lie in {x_1 >= 0}. Taking B = {x in S^2 : x_1 > 0} and I = [0, 1/2), bisectorCount(GammaBar, B, B, I, T) = 0 for all T >= 1, whereas the parabolic fixed point 2i of gamma_3 lies in B so mu(B) > 0, contradicting c_delta * mu(B)^2 * T^delta / 2 + O(T^Theta).",
+  "checked_by": ["reviewer-task-9", "refuter-task-9"],
+  "settlement_wording": "Use the Patterson-Sullivan measure based at 1K, and test the second cap on the outward direction of gamma^{-1} (equivalently replace mu(Psi) by mu(-Psi) = mu(antipode^{-1}(Psi)) in forward coordinates).",
+  "lean_names": [
+    "Apollonian.Sec4.antipode",
+    "Apollonian.Sec4.cartanDecomp_inv_directions",
+    "Apollonian.Sec4.Counting45",
+    "Apollonian.Sec4.theorem_4_5"
+  ],
+  "refutation_name": "Apollonian.Sec4.Printed.theorem_4_5_false"
+}

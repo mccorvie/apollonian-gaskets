@@ -1,0 +1,18 @@
+{
+  "id": "E-401",
+  "chapter": "Sec4",
+  "item": "Theorem 4.1 (eq. 4.1, p. 17) and §4.2 (eqs. 4.4, 4.6, p. 18)",
+  "page": "17, 18",
+  "kind": "imprecise",
+  "summary": "Equations (4.1), (4.4), and Theorem 4.3 write 0 < lambda_0 < lambda_1 <= ... <= lambda_max < 1, omitting the requirement delta > 1 in §4.2 (e.g. SL(2, Z) in SL(2, C) has delta = 1 and no eigenvalue below 1) and the case in which lambda_0 = delta(2 - delta) is the sole discrete eigenvalue below 1.",
+  "evidence": "For SL(2, Z) in SL(2, C) the limit set is a circle with delta = 1 and Theorem 4.1 leaves no discrete eigenvalue below 1. Even when 1 < delta < 2, Patterson-Sullivan-Lax-Phillips guarantees that lambda_0 = delta(2 - delta) is a simple discrete eigenvalue in (0, 1), but there need not be a second discrete eigenvalue strictly below 1 (the spectrum orthogonal to phi_0 may begin at the continuous spectrum threshold 1).",
+  "checked_by": ["digester-9", "reviewer-task-9", "refuter-task-9"],
+  "settlement_wording": "Assume delta > 1 from §4.2 onward, allow the discrete spectrum below 1 to consist solely of lambda_0 (empty tail), and define lambda_1 := inf(spec(Delta) \\ {lambda_0}) in (lambda_0, 1] (setting lambda_1 = 1 when there are no further discrete eigenvalues below 1).",
+  "lean_names": [
+    "Apollonian.Sec4.KleinianSpectralData",
+    "Apollonian.Sec4.secondLaplacianEigenvalue",
+    "Apollonian.Sec4.theorem_4_1_spectral",
+    "Apollonian.Sec4.theorem_4_1",
+    "Apollonian.Sec4.theorem_4_3_apollonian"
+  ]
+}

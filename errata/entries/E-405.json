@@ -1,0 +1,14 @@
+{
+  "id": "E-405",
+  "chapter": "Sec4",
+  "item": "§4.1, p. 17 (Schottky group terminology)",
+  "page": "17",
+  "kind": "imprecise",
+  "summary": "Page 17 calls the Apollonian group a Schottky group, whereas its spin lift GammaTilde (Lemma 2.2, p. 10) contains -I and parabolic/unipotent elements (such as the upper-triangular matrix with off-diagonal entry 4i corresponding to circle tangencies), violating the classical purely loxodromic definition of a Schottky group.",
+  "evidence": "In Lemma 2.2 (p. 10) and eq. (A.2), the Apollonian lift contains the non-identity unipotent matrix [[1, 4i], [0, 1]] (parabolic fixed point at infinity), so the projective group has parabolic elements and is geometrically finite rather than classically purely-loxodromic Schottky.",
+  "checked_by": ["reviewer-task-24"],
+  "settlement_wording": "The projective Apollonian group is geometrically finite (a cusped/extended Schottky group), allowing circle tangencies and parabolic elements.",
+  "lean_names": [
+    "Apollonian.Sec4.apollonian_lift_spec"
+  ]
+}

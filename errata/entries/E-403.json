@@ -1,0 +1,21 @@
+{
+  "id": "E-403",
+  "chapter": "Sec4",
+  "item": "§4.4, Cartan decomposition eq. (4.9) and Theorem 4.5 eq. (4.10), pp. 19–20",
+  "page": "19, 20",
+  "kind": "imprecise",
+  "summary": "Page 19 calls M = {diag(e^{2 pi i theta}, e^{-2 pi i theta})} the 'normalizer' of A in K rather than the centralizer Z_K(A); eq. (4.9) writes g = s_1(g) a(g) m(g) s_2(g)^{-1} with s_1, s_2 in K/M without specifying the Borel section sigma : K/M -> K needed to define m(g) in M; the displayed product holds uniquely on G \\ K with A^+ \\ {1}; and eq. (4.10) omits restricting the sum to gamma not in K (a finite O(1) set).",
+  "evidence": "The Weyl element w = [[0, 1], [-1, 0]] lies in K = SU(2) and satisfies w a_t w^{-1} = a_{-t} and w^{-1} a_t w = a_{-t}, so w lies in the normalizer N_K(A) of A in K yet w is not in M (which has index 2 in N_K(A)); the exact subgroup equality M = K ∩ N_G(A) is refuted outright in Lean (`Printed.cartanM_eq_normalizer_false`). Moreover, changing representatives k_i -> k_i m_i in k_1 a_t m k_2^{-1} shifts the middle factor m -> m_1^{-1} m m_2, so m(g) depends on a fixed section sigma : K/M -> K (as in Vinogradov [49, (3.4)]).",
+  "checked_by": ["digester-9", "reviewer-task-9", "refuter-task-9"],
+  "settlement_wording": "State that M is the centralizer Z_K(A) of A in K, fix explicit representatives via a Borel section sigma : S^2 -> K (smooth away from the south pole) to write g = sigma(s_1(g)) a(g) m(g) sigma(s_2(g))^{-1} uniquely on G \\ K with a(g) in A^+ \\ {1}, and omit the finitely many elements of Gamma ∩ K in (4.10).",
+  "lean_names": [
+    "Apollonian.Sec4.cartanM",
+    "Apollonian.Sec4.cartanM_eq_centralizer",
+    "Apollonian.Sec4.cartanSection",
+    "Apollonian.Sec4.CartanDecomp",
+    "Apollonian.Sec4.pattersonApprox",
+    "Apollonian.Sec4.bisectorCount",
+    "Apollonian.Sec4.theorem_4_5"
+  ],
+  "refutation_name": "Apollonian.Sec4.Printed.cartanM_eq_normalizer_false"
+}
