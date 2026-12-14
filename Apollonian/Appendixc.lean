@@ -76,10 +76,30 @@ theorem matT_conj_generators :
     matT * gamma1 = gamma1 * matT ∧ matT * gamma2 = gamma3 * matT := by
   refine ⟨Subtype.ext ?_, Subtype.ext ?_⟩ <;> decide
 
+section ConjHelpers
+
+private theorem conjT_apply (g : SL(2, GaussianInt)) :
+    (MulAut.conj matT).toMonoidHom g = matT * g * matT⁻¹ := rfl
+
+private theorem conjT_neg (g : SL(2, GaussianInt)) :
+    (MulAut.conj matT).toMonoidHom (-g) = -((MulAut.conj matT).toMonoidHom g) := by
+  simp only [conjT_apply, mul_neg, neg_mul]
+
+private theorem conjT_gamma1 : (MulAut.conj matT).toMonoidHom gamma1 = gamma1 := by
+  rw [conjT_apply, matT_conj_generators.1, mul_inv_cancel_right]
+
+private theorem conjT_gamma2 : (MulAut.conj matT).toMonoidHom gamma2 = gamma3 := by
+  rw [conjT_apply, matT_conj_generators.2, mul_inv_cancel_right]
+
+end ConjHelpers
+
 /-- Paper: Appendix, p. 54 (see `matT_conj_generators`). $\Gamma_2 = T \Gamma_1 T^{-1}$. -/
 theorem Gamma2_eq_conj_Gamma1 :
     Gamma2 = Gamma1.map (MulAut.conj matT).toMonoidHom := by
-  sorry
+  rw [Gamma2, Gamma1, MonoidHom.map_closure]
+  congr 1
+  simp only [S1set, S2set, Finset.coe_insert, Finset.coe_singleton, Set.image_insert_eq,
+    Set.image_singleton, map_inv, conjT_neg, conjT_gamma1, conjT_gamma2]
 
 /-- Paper: Appendix, eq. (A.5), p. 56. $\Gamma_1$ is the group of matrices
 $\begin{pmatrix} a & b \\ c & d \end{pmatrix} \in \mathrm{SL}(2, \mathbb{Z})$ with
