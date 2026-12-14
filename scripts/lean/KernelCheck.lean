@@ -133,9 +133,9 @@ private def isCompilerCtorIdx (env : Environment) (modIdx : ModuleIdx) (n target
   | .str ind "ctorIdx" => target == .str n "_impl" && isLocalMultiCtorInd env modIdx ind
   | _ => false
 
-private unsafe def checkModule
-    (mod : Name) (hasBaseline : Bool) (baseEnv? : Option Environment) (forbidNewAxioms : Bool) :
-    IO (Array String) := do
+private unsafe def checkModuleInEnv
+    (privEnv : Environment) (mod : Name) (hasBaseline : Bool) (baseEnv? : Option Environment)
+    (forbidNewAxioms : Bool) : IO (Array String) := do
   let mut issues : Array String := #[]
   let note (msg : String) : String := s!"{mod}: {msg}"
   if hasBaseline && baseEnv?.isNone then
@@ -145,7 +145,6 @@ private unsafe def checkModule
       pure (some (← importModules #[{ module := mod }] {} (level := .exported)))
     else
       pure none
-  let privEnv := (← importModules #[{ module := mod, importAll := true }] {}).setExporting false
   let some modIdx := privEnv.getModuleIdx? mod
     | return #[s!"{mod}: module not found in environment"]
   let modData := privEnv.header.moduleData[modIdx.toNat]!
@@ -257,10 +256,20 @@ unsafe def main (args : List String) : IO UInt32 := do
       let env? ← Elab.runFrontend (← IO.FS.readFile basePath) baselineOptions basePath mod
       prepared := prepared.push (mod, true, env?)
   let mut failed := false
-  for (mod, hasBase, baseEnv?) in prepared do
-    for msg in ← checkModule mod hasBase baseEnv? cfg.forbidNewAxioms do
-      IO.eprintln msg
-      failed := true
+  let allNoBase := prepared.all fun (_, hasBase, _) => !hasBase
+  if allNoBase then
+    let allMods := prepared.map fun (m, _, _) => { module := m, importAll := true }
+    let sharedEnv := (← importModules allMods {} (trustLevel := 1024)).setExporting false
+    for (mod, hasBase, baseEnv?) in prepared do
+      for msg in ← checkModuleInEnv sharedEnv mod hasBase baseEnv? cfg.forbidNewAxioms do
+        IO.eprintln msg
+        failed := true
+  else
+    for (mod, hasBase, baseEnv?) in prepared do
+      let privEnv := (← importModules #[{ module := mod, importAll := true }] {}).setExporting false
+      for msg in ← checkModuleInEnv privEnv mod hasBase baseEnv? cfg.forbidNewAxioms do
+        IO.eprintln msg
+        failed := true
   if failed then
     return 1
   IO.println s!"kernel-check: audited {prepared.size} module(s); all clean."
