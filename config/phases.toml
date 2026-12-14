@@ -1,7 +1,7 @@
 # Switch operational phases in one place rather than editing scripts.
 # Valid active_phase values: "digest", "flood", "tail", "edition".
 
-active_phase = "digest"
+active_phase = "flood"
 
 [phases.digest]
 auto_merge = false
