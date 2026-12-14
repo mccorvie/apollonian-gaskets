@@ -1,0 +1,24 @@
+{
+  "id": "E-701",
+  "chapter": "Sec7",
+  "item": "Proposition 7.2 and eqs. (7.6)-(7.8), p. 42 (with §1.4, p. 4)",
+  "page": "42",
+  "kind": "false-as-printed",
+  "summary": "Under the §1.4 convention that implicit constants depend at most on the fixed gasket v_0, the pointwise estimates (7.6) (Proposition 7.2) and (7.8) (stationary phase) are false as printed for every CircleParams package because the constants must depend on the fixed smooth weight Upsilon. Additionally on p. 42: (i) the division form (7.6) omits beta != 0 at the arc center of (3.22); (ii) the text below (7.8) miscites (3.4) instead of (3.3) for a > T/100; and (iii) the hard cutoff (7.7) fails when q ~ X (as reused in §8 Lemma 8.1) and requires non-stationary tail decay summation.",
+  "evidence": "(1) Uniform-in-Upsilon failure in (7.6) and (7.8) (refuted outright in Lean with zero sorry and standard axioms only by `Apollonian.Sec7.Printed.prop_7_2_false` and `Apollonian.Sec7.Printed.eq_7_8_false` for every `P : Sec3.CircleParams`): on Fig. 1 (`v_0 = (-11, 21, 24, 28)`), take the parabolic family `(A^n, B^m)` with `A = S_1 S_2`, `B = S_3 S_4`, `n = floor(sqrt(3 T_1 / 16))`, `m = floor(sqrt(3 T_2 / 16))`. Exact matrix induction gives `||A^n|| = 8 n^2 + 2`, `||B^m|| = 8 m^2 + 2` (in `(T_i, 2 T_i)` eventually), `a = -11 - 64 n + (4 n^2 + 2 n)(80 m^2 - 16 m + 52) ~ (45/4) T > T/100`, and `(A, B, C)/T -> (45/2, 45/4, 45/4)`. Fixing large `L >= 1`, taking `q = 1, r = 0, u = 2, beta = L/N` (so `0 < |beta| < 1/(q M)` for large `N`), and choosing a smooth mass-1 bump centered at `3/2` of outer radius `1/(10000 L)` keeps the phase variation across the support within `0.028` turns. Rotating by the center phase gives `|J_f(X, beta; 0, 0)| >= X^2 / 2` and `|Rhat_{f,2}(beta)| >= X^2 / 128`, whereas (7.8) bounds `H <= X^2 / (2 L)` (forcing `C >= L`) and (7.6) bounds the RHS by `(2 C / L) X^2` (forcing `C >= L / 256`), defeating any weight-independent `C` even with a weight-dependent threshold `N_0(Upsilon)`. (2) Endpoint in (7.6): `(|beta|)^(-1)` is undefined at `beta = 0`, the center of (3.22). (3) Miscitation on p. 42: `|discr(f)| = 4 a^2 >> T^2` uses the last condition `a > T/100` of (3.3), p. 12, whereas (3.4) bounds the cardinality of the family. (4) Cutoff (7.7) when `q ~ X` (reused in §8 Lemma 8.1, p. 44): for odd primes `q`, `N = ceil(q^(200/99)) + 1`, `u = 2`, `beta = N^(-2)`, and `(n, m) = (1, 0)`, one has `q_0 = q < X`, `q/X -> 1`, `|beta| T X u q_0 -> 0`, yet `J_f / X^2 -> int Upsilon(t) e(-t/2) dt != 0` because `Im(e(-t/2)) = -sin(pi t) < 0` on `(1, 2)`.",
+  "checked_by": ["reviewer-task-36"],
+  "settlement_wording": "Allow implicit constants in the pointwise oscillatory estimates (7.6) and (7.8) to depend on the fixed smooth weight Upsilon (the aggregate minor-arc estimate `norm_RNU_hat_minor_I_uniform` and Theorem 7.3 retain weight-independent constants for large N via a spare U^(1/2) or N^(-eta) factor); guard (7.6) with `0 < |beta| < 1/(q M)` or multiply through by `|beta|` at `beta = 0`; cite (2.16) and (3.3) rather than (3.4) on p. 42; and replace the hard cutoff (7.7) by non-stationary phase tail decay `X^2 (1 + X max(|n|, |m|) / (u q_0))^(-K)` summed over the tails.",
+  "lean_names": [
+    "Apollonian.Sec7.norm_Jf_le_stationary",
+    "Apollonian.Sec7.norm_Jf_nonstationary",
+    "Apollonian.Sec7.prop_7_2_mul",
+    "Apollonian.Sec7.prop_7_2",
+    "Apollonian.Sec7.prop_7_2_family",
+    "Apollonian.Sec7.norm_RNU_hat_minor_I_uniform",
+    "Apollonian.Sec7.Printed.prop_7_2",
+    "Apollonian.Sec7.Printed.prop_7_2_false",
+    "Apollonian.Sec7.Printed.eq_7_8",
+    "Apollonian.Sec7.Printed.eq_7_8_false"
+  ],
+  "refutation_name": "Apollonian.Sec7.Printed.prop_7_2_false"
+}
