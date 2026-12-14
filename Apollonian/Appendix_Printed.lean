@@ -28,17 +28,6 @@ def eqA5 : Prop :=
       (∀ i j, ((g : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im = 0) ∧
         (4 : ℤ) ∣ ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re
 
-/-- Refutation of `eqA5` (errata entry `A-1`). Counterexample: `g = -1`. It satisfies the
-right-hand side (integer entries, `b = 0`), but $-I \notin \langle\gamma_1,\gamma_2\rangle$:
-the set $U = \{g \in \mathrm{SL}(2,\mathbb{Z}[i]) : g_{01} \equiv 0,\ g_{00} \equiv 1 \bmod 4\}$ is a
-subgroup (modulo 4 it is the lower unitriangular group: $(gh)_{00} \equiv g_{00}h_{00}$,
-$(g^{-1})_{00} = g_{11} \equiv g_{00}^{-1}$) containing $\gamma_1, \gamma_2$, and $-1 \not\equiv 1 \bmod 4$.
-(Equivalently: conjugating by $\mathrm{diag}(2,1)$ turns $\langle\gamma_1,\gamma_2\rangle$ into Sanov's
-free group $\langle\begin{pmatrix}1&2\\0&1\end{pmatrix},\begin{pmatrix}1&0\\2&1\end{pmatrix}\rangle$,
-which does not contain $-I$.) -/
-theorem eqA5_false : ¬ eqA5 := by
-  sorry
-
 /-- Paper: Appendix, Lemma A.3, p. 54, read literally with
 $\Gamma_1 = \langle\gamma_1,\gamma_2\rangle$ and $\Gamma_2 = \langle\gamma_1,\gamma_3\rangle$
 (p. 54): for every `q ≥ 2`, every element of $\bar\Gamma/\bar\Gamma(q)$ is a product
@@ -48,16 +37,6 @@ def lemmaA3 : Prop :=
     productSet (Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)))
       (Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt))) (10 ^ 13) q = Set.univ
 
-/-- Refutation of `lemmaA3` (errata entry `A-1`). Counterexample: `q = 4` and the class of
-$-I = (-\gamma_1)\gamma_1^{-1} \in \bar\Gamma$. The set
-$U' = \{g : g_{01} \equiv 0 \bmod 4,\ g_{00} \equiv 1 \text{ or } 1 + 2i \bmod 4\}$ is a subgroup of
-$\mathrm{SL}(2,\mathbb{Z}[i])$ (modulo 4 it is a subgroup of the lower triangular group, and
-$(1+2i)^2 \equiv 1 \bmod 4$), it contains $\gamma_1, \gamma_2, \gamma_3$ and $\bar\Gamma(4)$, but not
-$-I$. Hence every product $g_1h_1\cdots g_kh_k$ lies in the image of $U'$, which misses the class
-of $-I$ in $\bar\Gamma/\bar\Gamma(4)$. -/
-theorem lemmaA3_false : ¬ lemmaA3 := by
-  sorry
-
 /-- Paper: Appendix, Lemma A.4, p. 56, read literally with
 $\Gamma_1 = \langle\gamma_1,\gamma_2\rangle$ and $\Gamma_2 = \langle\gamma_1,\gamma_3\rangle$:
 for every prime `p` and `m ≥ 1`, $A_{10^{13}}(p^m) = \bar\Gamma/\bar\Gamma(p^m)$. -/
@@ -66,15 +45,548 @@ def lemmaA4 : Prop :=
     productSet (Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)))
       (Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt))) (10 ^ 13) (p ^ m) = Set.univ
 
-/-- Refutation of `lemmaA4` (errata entry `A-1`). Counterexample: `p = 2`, `m = 2`, the class of
-$-I$; same invariant subgroup $U'$ as in `lemmaA3_false`. -/
-theorem lemmaA4_false : ¬ lemmaA4 := by
-  sorry
-
 /-- Paper: Appendix, proof of Lemma A.4 for `p = 2`, p. 59:
 "$|\mathrm{SL}(2, \mathbb{Z}[i]/(2^7))| = 46 \cdot 64^6$". -/
 def cardSL2ModTwoPowSeven : Prop :=
   Nat.card SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) = 46 * 64 ^ 6
+
+section Mod4Helpers
+
+/-- The invariant subgroup
+$U' = \{g \in \mathrm{SL}(2, \mathbb{Z}[i]) : g_{01} \equiv 0 \bmod 4,\ g_{00} \equiv 1 \text{ or } 1+2i \bmod 4\}$
+(equivalently, $4 \mid \operatorname{Re}(g_{01})$, $4 \mid \operatorname{Im}(g_{01})$,
+$4 \mid (\operatorname{Re}(g_{00}) - 1)$, $2 \mid \operatorname{Im}(g_{00})$). -/
+private def invSubgroup4 : Subgroup SL(2, GaussianInt) where
+  carrier := {g |
+    (4 : ℤ) ∣ ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re ∧
+    (4 : ℤ) ∣ ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).im ∧
+    (4 : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - 1) ∧
+    (2 : ℤ) ∣ ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im}
+  one_mem' := by
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [Matrix.SpecialLinearGroup.coe_one]
+  mul_mem' {g h} hg hh := by
+    obtain ⟨⟨b1r, hb1r⟩, ⟨b1i, hb1i⟩, ⟨a1r, ha1r⟩, ⟨a1i, ha1i⟩⟩ := hg
+    obtain ⟨⟨b2r, hb2r⟩, ⟨b2i, hb2i⟩, ⟨a2r, ha2r⟩, ⟨a2i, ha2i⟩⟩ := hh
+    have ha1r' : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = 4 * a1r + 1 := by linarith
+    have ha2r' : ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = 4 * a2r + 1 := by linarith
+    have h01 : ((g * h : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 =
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 * (h : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 +
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 * (h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 := by
+      simp [Matrix.SpecialLinearGroup.coe_mul, Matrix.mul_apply, Fin.sum_univ_two]
+    have h00 : ((g * h : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 =
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 * (h : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 +
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 * (h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0 := by
+      simp [Matrix.SpecialLinearGroup.coe_mul, Matrix.mul_apply, Fin.sum_univ_two]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [h01, Zsqrtd.re_add, Zsqrtd.re_mul, Zsqrtd.re_mul, hb1r, hb1i, hb2r, hb2i]
+      exact ⟨((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re * b2r -
+          ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im * b2i +
+          b1r * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re -
+          b1i * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).im, by ring⟩
+    · rw [h01, Zsqrtd.im_add, Zsqrtd.im_mul, Zsqrtd.im_mul, hb1r, hb1i, hb2r, hb2i]
+      exact ⟨((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re * b2i +
+          ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im * b2r +
+          b1r * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).im +
+          b1i * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re, by ring⟩
+    · rw [h00, Zsqrtd.re_add, Zsqrtd.re_mul, Zsqrtd.re_mul, ha1r', ha1i, ha2r', ha2i, hb1r, hb1i]
+      exact ⟨4 * a1r * a2r + a1r + a2r - a1i * a2i +
+          b1r * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re -
+          b1i * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).im, by ring⟩
+    · rw [h00, Zsqrtd.im_add, Zsqrtd.im_mul, Zsqrtd.im_mul, ha1r', ha1i, ha2r', ha2i, hb1r, hb1i]
+      exact ⟨(4 * a1r + 1) * a2i + a1i * (4 * a2r + 1) +
+          2 * b1r * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).im +
+          2 * b1i * ((h : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re, by ring⟩
+  inv_mem' {g} hg := by
+    obtain ⟨⟨br, hbr⟩, ⟨bi, hbi⟩, ⟨ar, har⟩, ⟨ai, hai⟩⟩ := hg
+    have har' : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = 4 * ar + 1 := by linarith
+    have hinv01 : ((g⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 =
+        -((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1) := by
+      simp [Matrix.SpecialLinearGroup.coe_inv, Matrix.adjugate_fin_two]
+    have hinv00 : ((g⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 =
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 := by
+      simp [Matrix.SpecialLinearGroup.coe_inv, Matrix.adjugate_fin_two]
+    have hdet : (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 *
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 -
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 *
+        (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]
+      exact g.2
+    have hdet_re := congrArg Zsqrtd.re hdet
+    have hdet_im := congrArg Zsqrtd.im hdet
+    simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one,
+      Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.im_one, har', hai, hbr, hbi] at hdet_re hdet_im
+    set c := (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0
+    set d := (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1
+    have hdi : d.im = 2 * (2 * br * c.im + 2 * bi * c.re - 2 * ar * d.im - ai * d.re) := by
+      linarith
+    set di := 2 * br * c.im + 2 * bi * c.re - 2 * ar * d.im - ai * d.re
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [hinv01, Zsqrtd.re_neg, hbr]
+      exact ⟨-br, by ring⟩
+    · rw [hinv01, Zsqrtd.im_neg, hbi]
+      exact ⟨-bi, by ring⟩
+    · rw [hinv00]
+      rw [hdi] at hdet_re
+      exact ⟨br * c.re - bi * c.im + ai * di - ar * d.re, by linarith⟩
+    · rw [hinv00]
+      exact ⟨di, hdi⟩
+
+private theorem gamma1_mem_invSubgroup4 : gamma1 ∈ invSubgroup4 := by
+  refine ⟨⟨1, by decide⟩, ⟨0, by decide⟩, ⟨0, by decide⟩, ⟨0, by decide⟩⟩
+
+private theorem gamma2_mem_invSubgroup4 : gamma2 ∈ invSubgroup4 := by
+  refine ⟨⟨0, by decide⟩, ⟨0, by decide⟩, ⟨0, by decide⟩, ⟨0, by decide⟩⟩
+
+private theorem gamma3_mem_invSubgroup4 : gamma3 ∈ invSubgroup4 := by
+  refine ⟨⟨1, by decide⟩, ⟨0, by decide⟩, ⟨0, by decide⟩, ⟨1, by decide⟩⟩
+
+private theorem neg_one_not_mem_invSubgroup4 : (-1 : SL(2, GaussianInt)) ∉ invSubgroup4 := by
+  rintro ⟨_, _, ⟨k, hk⟩, _⟩
+  have h00 : (((-1 : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = -1 := by
+    simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  omega
+
+private theorem closure_gamma1_gamma2_le_invSubgroup4 :
+    Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)) ≤ invSubgroup4 := by
+  rw [Subgroup.closure_le]
+  intro g hg
+  rcases hg with rfl | rfl
+  · exact gamma1_mem_invSubgroup4
+  · exact gamma2_mem_invSubgroup4
+
+private theorem closure_gamma1_gamma3_le_invSubgroup4 :
+    Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt)) ≤ invSubgroup4 := by
+  rw [Subgroup.closure_le]
+  intro g hg
+  rcases hg with rfl | rfl
+  · exact gamma1_mem_invSubgroup4
+  · exact gamma3_mem_invSubgroup4
+
+private theorem GammaBarCong_four_le_invSubgroup4 :
+    GammaBarCong 4 ≤ invSubgroup4.subgroupOf GammaBar := by
+  intro g hg
+  rw [mem_GammaBarCong_iff] at hg
+  have h01 : Ideal.Quotient.mk (Ideal.span {(4 : GaussianInt)})
+      ((g.val : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1) =
+      Ideal.Quotient.mk (Ideal.span {(4 : GaussianInt)}) 0 := by
+    have h := congrFun (congrFun (congrArg Subtype.val hg) 0) 1
+    rw [reduceMod_apply] at h
+    simpa [Matrix.SpecialLinearGroup.coe_one] using h
+  have h00 : Ideal.Quotient.mk (Ideal.span {(4 : GaussianInt)})
+      ((g.val : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0) =
+      Ideal.Quotient.mk (Ideal.span {(4 : GaussianInt)}) 1 := by
+    have h := congrFun (congrFun (congrArg Subtype.val hg) 0) 0
+    rw [reduceMod_apply] at h
+    simpa [Matrix.SpecialLinearGroup.coe_one] using h
+  rw [Ideal.Quotient.eq, sub_zero, Ideal.mem_span_singleton] at h01
+  rw [Ideal.Quotient.eq, Ideal.mem_span_singleton] at h00
+  obtain ⟨w1, hw1⟩ := h01
+  obtain ⟨w0, hw0⟩ := h00
+  have hw1_re := congrArg Zsqrtd.re hw1
+  have hw1_im := congrArg Zsqrtd.im hw1
+  have hw0_re := congrArg Zsqrtd.re hw0
+  have hw0_im := congrArg Zsqrtd.im hw0
+  change (4 : ℤ) ∣ _ ∧ (4 : ℤ) ∣ _ ∧ (4 : ℤ) ∣ _ ∧ (2 : ℤ) ∣ _
+  refine ⟨⟨w1.re, ?_⟩, ⟨w1.im, ?_⟩, ⟨w0.re, ?_⟩, ⟨2 * w0.im, ?_⟩⟩
+  · simpa [Zsqrtd.re_mul] using hw1_re
+  · simpa [Zsqrtd.im_mul] using hw1_im
+  · simpa [Zsqrtd.re_sub, Zsqrtd.re_mul] using hw0_re
+  · have h4 : ((g.val : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im = 4 * w0.im := by
+      simpa [Zsqrtd.im_sub, Zsqrtd.im_mul] using hw0_im
+    change ((g.val : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im = 2 * (2 * w0.im)
+    linarith
+
+private theorem neg_one_mem_GammaBar : (-1 : SL(2, GaussianInt)) ∈ GammaBar := by
+  have h1 : (-gamma1 : SL(2, GaussianInt)) ∈ GammaBar :=
+    Subgroup.subset_closure (by simp [Sbar])
+  have h2 : gamma1 ∈ GammaBar :=
+    Subgroup.subset_closure (by simp [Sbar])
+  have heq : (-gamma1) * gamma1⁻¹ = (-1 : SL(2, GaussianInt)) := by
+    apply Subtype.ext
+    simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  rw [← heq]
+  exact GammaBar.mul_mem h1 (GammaBar.inv_mem h2)
+
+private theorem productSet_subset_map_invSubgroup4
+    {H₁ H₂ : Subgroup SL(2, GaussianInt)}
+    (h₁ : H₁ ≤ invSubgroup4) (h₂ : H₂ ≤ invSubgroup4) (k : ℕ) :
+    productSet H₁ H₂ k 4 ⊆
+      ((invSubgroup4.subgroupOf GammaBar).map (QuotientGroup.mk' (GammaBarCong 4)) :
+        Set (GammaBar ⧸ GammaBarCong 4)) := by
+  intro x hx
+  rw [mem_productSet_iff] at hx
+  obtain ⟨g, h, hg, hh, rfl⟩ := hx
+  apply Subgroup.list_prod_mem
+  intro y hy
+  rw [List.mem_ofFn] at hy
+  obtain ⟨i, rfl⟩ := hy
+  apply Subgroup.mul_mem
+  · have hgi := hg i
+    rw [mem_quotImage_iff] at hgi
+    obtain ⟨a, ha, haEq⟩ := hgi
+    exact ⟨a, h₁ ha, haEq⟩
+  · have hhi := hh i
+    rw [mem_quotImage_iff] at hhi
+    obtain ⟨b, hb, hbEq⟩ := hhi
+    exact ⟨b, h₂ hb, hbEq⟩
+
+private theorem mk_neg_one_not_mem_map_invSubgroup4 :
+    QuotientGroup.mk' (GammaBarCong 4) ⟨-1, neg_one_mem_GammaBar⟩ ∉
+      (invSubgroup4.subgroupOf GammaBar).map (QuotientGroup.mk' (GammaBarCong 4)) := by
+  rintro ⟨q, hq, hEq⟩
+  have hker : q⁻¹ * ⟨-1, neg_one_mem_GammaBar⟩ ∈ GammaBarCong 4 := by
+    rw [← QuotientGroup.ker_mk' (GammaBarCong 4), MonoidHom.mem_ker, map_mul, map_inv, hEq,
+      inv_mul_cancel]
+  have hmul : q * (q⁻¹ * ⟨-1, neg_one_mem_GammaBar⟩) ∈ invSubgroup4.subgroupOf GammaBar :=
+    (invSubgroup4.subgroupOf GammaBar).mul_mem hq (GammaBarCong_four_le_invSubgroup4 hker)
+  rw [mul_inv_cancel_left] at hmul
+  exact neg_one_not_mem_invSubgroup4 hmul
+
+end Mod4Helpers
+
+/-- Refutation of `eqA5` (errata entry `A-1`). Counterexample: `g = -1`. It satisfies the
+right-hand side (integer entries, `b = 0`), but $-I \notin \langle\gamma_1,\gamma_2\rangle$:
+the set $U = \{g \in \mathrm{SL}(2,\mathbb{Z}[i]) : g_{01} \equiv 0,\ g_{00} \equiv 1 \bmod 4\}$ is a
+subgroup (modulo 4 it is the lower unitriangular group: $(gh)_{00} \equiv g_{00}h_{00}$,
+$(g^{-1})_{00} = g_{11} \equiv g_{00}^{-1}$) containing $\gamma_1, \gamma_2$, and $-1 \not\equiv 1 \bmod 4$.
+(Equivalently: conjugating by $\mathrm{diag}(2,1)$ turns $\langle\gamma_1,\gamma_2\rangle$ into Sanov's
+free group $\langle\begin{pmatrix}1&2\\0&1\end{pmatrix},\begin{pmatrix}1&0\\2&1\end{pmatrix}\rangle$,
+which does not contain $-I$.) -/
+theorem eqA5_false : ¬ eqA5 := by
+  intro h
+  have hmem : (-1 : SL(2, GaussianInt)) ∈ Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)) := by
+    rw [h (-1)]
+    refine ⟨?_, ?_⟩
+    · intro i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+    · simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  exact neg_one_not_mem_invSubgroup4 (closure_gamma1_gamma2_le_invSubgroup4 hmem)
+
+/-- Refutation of `lemmaA3` (errata entry `A-1`). Counterexample: `q = 4` and the class of
+$-I = (-\gamma_1)\gamma_1^{-1} \in \bar\Gamma$. The set
+$U' = \{g : g_{01} \equiv 0 \bmod 4,\ g_{00} \equiv 1 \text{ or } 1 + 2i \bmod 4\}$ is a subgroup of
+$\mathrm{SL}(2,\mathbb{Z}[i])$ (modulo 4 it is a subgroup of the lower triangular group, and
+$(1+2i)^2 \equiv 1 \bmod 4$), it contains $\gamma_1, \gamma_2, \gamma_3$ and $\bar\Gamma(4)$, but not
+$-I$. Hence every product $g_1h_1\cdots g_kh_k$ lies in the image of $U'$, which misses the class
+of $-I$ in $\bar\Gamma/\bar\Gamma(4)$. -/
+theorem lemmaA3_false : ¬ lemmaA3 := by
+  intro h
+  have h4 := h 4 (by norm_num)
+  have hmem : QuotientGroup.mk' (GammaBarCong 4) ⟨-1, neg_one_mem_GammaBar⟩ ∈
+      productSet (Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)))
+        (Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt))) (10 ^ 13) 4 := by
+    rw [h4]
+    trivial
+  exact mk_neg_one_not_mem_map_invSubgroup4
+    (productSet_subset_map_invSubgroup4 closure_gamma1_gamma2_le_invSubgroup4
+      closure_gamma1_gamma3_le_invSubgroup4 (10 ^ 13) hmem)
+
+/-- Refutation of `lemmaA4` (errata entry `A-1`). Counterexample: `p = 2`, `m = 2`, the class of
+$-I$; same invariant subgroup $U'$ as in `lemmaA3_false`. -/
+theorem lemmaA4_false : ¬ lemmaA4 := by
+  intro h
+  have h4 : productSet (Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)))
+      (Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt))) (10 ^ 13) 4 = Set.univ :=
+    h 2 2 Nat.prime_two (by norm_num)
+  have hmem : QuotientGroup.mk' (GammaBarCong 4) ⟨-1, neg_one_mem_GammaBar⟩ ∈
+      productSet (Subgroup.closure ({gamma1, gamma2} : Set SL(2, GaussianInt)))
+        (Subgroup.closure ({gamma1, gamma3} : Set SL(2, GaussianInt))) (10 ^ 13) 4 := by
+    rw [h4]
+    trivial
+  exact mk_neg_one_not_mem_map_invSubgroup4
+    (productSet_subset_map_invSubgroup4 closure_gamma1_gamma2_le_invSubgroup4
+      closure_gamma1_gamma3_le_invSubgroup4 (10 ^ 13) hmem)
+
+section OrderHelpers
+
+private theorem two_pow_seven_eq : (2 : GaussianInt) ^ 7 = ⟨128, 0⟩ := by decide
+
+private theorem mem_span_two_pow_seven_iff (z : GaussianInt) :
+    z ∈ Ideal.span {(2 : GaussianInt) ^ 7} ↔ (128 : ℤ) ∣ z.re ∧ (128 : ℤ) ∣ z.im := by
+  rw [Ideal.mem_span_singleton, two_pow_seven_eq]
+  constructor
+  · rintro ⟨w, rfl⟩
+    refine ⟨⟨w.re, ?_⟩, ⟨w.im, ?_⟩⟩
+    · simp [Zsqrtd.re_mul]
+    · simp [Zsqrtd.im_mul]
+  · rintro ⟨⟨a, ha⟩, ⟨b, hb⟩⟩
+    refine ⟨⟨a, b⟩, ?_⟩
+    ext
+    · simp [Zsqrtd.re_mul, ha]
+    · simp [Zsqrtd.im_mul, hb]
+
+private theorem quot_eq_iff_128 (z w : GaussianInt) :
+    Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) z =
+      Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) w ↔
+      (128 : ℤ) ∣ (z.re - w.re) ∧ (128 : ℤ) ∣ (z.im - w.im) := by
+  rw [Ideal.Quotient.eq, mem_span_two_pow_seven_iff, Zsqrtd.re_sub, Zsqrtd.im_sub]
+
+private noncomputable def equivFin128 :
+    (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ≃ Fin 128 × Fin 128 where
+  toFun := Quotient.lift
+    (fun z : GaussianInt => (⟨(z.re % 128).toNat, by omega⟩, ⟨(z.im % 128).toNat, by omega⟩))
+    (fun z w h => by
+      have hmk : Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) z =
+          Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) w := Quotient.sound h
+      obtain ⟨⟨a, ha⟩, ⟨b, hb⟩⟩ := (quot_eq_iff_128 z w).mp hmk
+      exact Prod.ext (Fin.ext (by dsimp only; omega)) (Fin.ext (by dsimp only; omega)))
+  invFun p := Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) ⟨(p.1 : ℤ), (p.2 : ℤ)⟩
+  left_inv x := by
+    obtain ⟨z, rfl⟩ := Ideal.Quotient.mk_surjective x
+    change Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7})
+      ⟨(((z.re % 128).toNat : ℕ) : ℤ), (((z.im % 128).toNat : ℕ) : ℤ)⟩ =
+      Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) z
+    rw [quot_eq_iff_128]
+    exact ⟨⟨-(z.re / 128), by dsimp only; omega⟩, ⟨-(z.im / 128), by dsimp only; omega⟩⟩
+  right_inv p := by
+    rcases p with ⟨a, b⟩
+    change (⟨((a.val : ℤ) % 128).toNat, _⟩, ⟨((b.val : ℤ) % 128).toNat, _⟩) = (a, b)
+    exact Prod.ext (Fin.ext (by dsimp only; omega)) (Fin.ext (by dsimp only; omega))
+
+private def equivParitySplit : Fin 128 × Fin 128 ≃ Fin 2 × (Fin 64 × Fin 128) where
+  toFun p := (⟨(p.1.val + p.2.val) % 2, by omega⟩, (⟨p.1.val / 2, by omega⟩, p.2))
+  invFun q := (⟨2 * q.2.1.val + (q.1.val + q.2.2.val) % 2, by omega⟩, q.2.2)
+  left_inv p := by
+    rcases p with ⟨a, b⟩
+    exact Prod.ext (Fin.ext (by dsimp only; omega)) rfl
+  right_inv q := by
+    rcases q with ⟨r, q1, b⟩
+    exact Prod.ext (Fin.ext (by dsimp only; omega)) (Prod.ext (Fin.ext (by dsimp only; omega)) rfl)
+
+private noncomputable def equivR7 :
+    (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ≃ Fin 2 × (Fin 64 × Fin 128) :=
+  equivFin128.trans equivParitySplit
+
+private noncomputable def parity7 (x : GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) : Fin 2 :=
+  (equivR7 x).1
+
+private theorem parity7_mk_eq_zero_iff (z : GaussianInt) :
+    parity7 (Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) z) = 0 ↔
+      (2 : ℤ) ∣ (z.re + z.im) := by
+  change (⟨((z.re % 128).toNat + (z.im % 128).toNat) % 2, _⟩ : Fin 2) = 0 ↔ _
+  constructor
+  · intro h
+    have hval : ((z.re % 128).toNat + (z.im % 128).toNat) % 2 = 0 := congrArg Fin.val h
+    exact ⟨(z.re + z.im) / 2, by omega⟩
+  · rintro ⟨k, hk⟩
+    exact Fin.ext (by dsimp only; omega)
+
+private theorem exists_inv_of_parity7_ne_zero
+    (x : GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) (hx : parity7 x ≠ 0) :
+    ∃ y, x * y = 1 := by
+  obtain ⟨z, rfl⟩ := Ideal.Quotient.mk_surjective x
+  have hodd : ¬ (2 : ℤ) ∣ (z.re + z.im) := fun h => hx ((parity7_mk_eq_zero_iff z).mpr h)
+  set n : ℤ := z.re * z.re + z.im * z.im
+  have hn_mod : n % 2 = 1 := by
+    have hsum : (z.re + z.im) % 2 = 1 := by
+      by_contra h
+      exact hodd ⟨(z.re + z.im) / 2, by omega⟩
+    have h1 : (z.re % 2 = 0 ∧ z.im % 2 = 1) ∨ (z.re % 2 = 1 ∧ z.im % 2 = 0) := by omega
+    set qr : ℤ := z.re / 2
+    set qi : ℤ := z.im / 2
+    rcases h1 with ⟨hr, hi⟩ | ⟨hr, hi⟩
+    · have hre : z.re = 2 * qr := by omega
+      have him : z.im = 2 * qi + 1 := by omega
+      have hn : n = 2 * (2 * qr ^ 2 + 2 * qi ^ 2 + 2 * qi) + 1 := by
+        dsimp only [n]; rw [hre, him]; ring
+      omega
+    · have hre : z.re = 2 * qr + 1 := by omega
+      have him : z.im = 2 * qi := by omega
+      have hn : n = 2 * (2 * qr ^ 2 + 2 * qr + 2 * qi ^ 2) + 1 := by
+        dsimp only [n]; rw [hre, him]; ring
+      omega
+  have hcop2 : Nat.Coprime n.natAbs 2 := by
+    rw [Nat.coprime_two_right, Nat.odd_iff]
+    omega
+  have hcop128 : Nat.Coprime n.natAbs 128 := by
+    simpa [show (2 : ℕ) ^ 7 = 128 by norm_num] using hcop2.pow_right 7
+  have hgcd : n.gcd 128 = 1 := hcop128
+  have hbez := Int.gcd_eq_gcd_ab n 128
+  rw [hgcd] at hbez
+  refine ⟨Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7})
+    (⟨n.gcdA 128, 0⟩ * ⟨z.re, -z.im⟩), ?_⟩
+  change Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7})
+    (z * (⟨n.gcdA 128, 0⟩ * ⟨z.re, -z.im⟩)) =
+    Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) 1
+  rw [quot_eq_iff_128]
+  refine ⟨⟨-(n.gcdB 128), ?_⟩, ⟨0, ?_⟩⟩
+  · simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.re_one]
+    have : n * n.gcdA 128 - 1 = 128 * -(n.gcdB 128) := by
+      push_cast at hbez
+      linarith
+    dsimp [n] at this
+    linarith
+  · simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.im_one]
+    ring
+
+private theorem col_parity_ne_zero
+    (g : SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7})) :
+    parity7 ((g : Matrix (Fin 2) (Fin 2) (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7})) 0 0) ≠ 0 ∨
+      parity7 ((g : Matrix (Fin 2) (Fin 2) (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7})) 1 0) ≠ 0 := by
+  by_contra h
+  push Not at h
+  obtain ⟨h0, h1⟩ := h
+  set M : Matrix (Fin 2) (Fin 2) (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) :=
+    (g : Matrix (Fin 2) (Fin 2) (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}))
+  obtain ⟨a, ha⟩ := Ideal.Quotient.mk_surjective (M 0 0)
+  obtain ⟨b, hb⟩ := Ideal.Quotient.mk_surjective (M 0 1)
+  obtain ⟨c, hc⟩ := Ideal.Quotient.mk_surjective (M 1 0)
+  obtain ⟨d, hd⟩ := Ideal.Quotient.mk_surjective (M 1 1)
+  rw [← ha] at h0
+  rw [← hc] at h1
+  obtain ⟨k1, hk1⟩ := (parity7_mk_eq_zero_iff a).mp h0
+  obtain ⟨k2, hk2⟩ := (parity7_mk_eq_zero_iff c).mp h1
+  have hdet : Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) (a * d - b * c) =
+      Ideal.Quotient.mk (Ideal.span {(2 : GaussianInt) ^ 7}) 1 := by
+    have hdet' : M 0 0 * M 1 1 - M 0 1 * M 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]
+      exact g.2
+    rw [← ha, ← hb, ← hc, ← hd] at hdet'
+    simpa [map_sub, map_mul, map_one] using hdet'
+  obtain ⟨⟨r, hr⟩, ⟨s, hs⟩⟩ := (quot_eq_iff_128 (a * d - b * c) 1).mp hdet
+  simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one,
+    Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.im_one] at hr hs
+  have hsum : (a.re * d.re + -1 * a.im * d.im - (b.re * c.re + -1 * b.im * c.im)) +
+      (a.re * d.im + a.im * d.re - (b.re * c.im + b.im * c.re)) =
+      (a.re + a.im) * (d.re + d.im) - 2 * a.im * d.im -
+        ((c.re + c.im) * (b.re + b.im) - 2 * c.im * b.im) := by
+    ring
+  rw [hk1, hk2] at hsum
+  have heven : 1 + 128 * (r + s) =
+      2 * (k1 * (d.re + d.im) - a.im * d.im - (k2 * (b.re + b.im) - c.im * b.im)) := by
+    linarith
+  omega
+
+private def equivSL2Quad {R : Type*} [CommRing R] :
+    SL(2, R) ≃ {m : (R × R) × (R × R) // m.1.1 * m.2.2 - m.1.2 * m.2.1 = 1} where
+  toFun g := ⟨(((g : Matrix (Fin 2) (Fin 2) R) 0 0, (g : Matrix (Fin 2) (Fin 2) R) 0 1),
+               ((g : Matrix (Fin 2) (Fin 2) R) 1 0, (g : Matrix (Fin 2) (Fin 2) R) 1 1)), by
+    rw [← Matrix.det_fin_two]
+    exact g.2⟩
+  invFun m := ⟨!![m.1.1.1, m.1.1.2; m.1.2.1, m.1.2.2], by
+    rw [Matrix.det_fin_two_of]
+    exact m.2⟩
+  left_inv g := by
+    apply Subtype.ext
+    ext i j
+    fin_cases i <;> fin_cases j <;> rfl
+  right_inv m := by
+    rcases m with ⟨⟨⟨u, w⟩, ⟨v, z⟩⟩, hm⟩
+    rfl
+
+private noncomputable def equivQuadPrimAux {R : Type*} [CommRing R]
+    (p : R → Fin 2)
+    (hinv : ∀ x : R, p x ≠ 0 → ∃ y : R, x * y = 1)
+    (hcol : ∀ m : {m : (R × R) × (R × R) // m.1.1 * m.2.2 - m.1.2 * m.2.1 = 1},
+      p m.1.1.1 ≠ 0 ∨ p m.1.2.1 ≠ 0) :
+    {m : (R × R) × (R × R) // m.1.1 * m.2.2 - m.1.2 * m.2.1 = 1} ≃
+      {q : R × R // p q.1 ≠ 0 ∨ p q.2 ≠ 0} × R := by
+  let invR : ∀ (x : R), p x ≠ 0 → R := fun x hx => Classical.choose (hinv x hx)
+  have mul_invR : ∀ (x : R) (hx : p x ≠ 0), x * invR x hx = 1 :=
+    fun x hx => Classical.choose_spec (hinv x hx)
+  have invR_mul : ∀ (x : R) (hx : p x ≠ 0), invR x hx * x = 1 := fun x hx => by
+    rw [mul_comm]; exact mul_invR x hx
+  refine
+    { toFun := fun m =>
+        (⟨(m.1.1.1, m.1.2.1), hcol m⟩,
+          if p m.1.1.1 ≠ 0 then m.1.1.2 else m.1.2.2)
+      invFun := fun q =>
+        let u := q.1.1.1
+        let v := q.1.1.2
+        let t := q.2
+        if hu : p u ≠ 0 then
+          ⟨((u, t), (v, invR u hu * (1 + v * t))), by
+            calc u * (invR u hu * (1 + v * t)) - t * v
+                = (u * invR u hu) * (1 + v * t) - t * v := by ring
+              _ = 1 * (1 + v * t) - t * v := by rw [mul_invR u hu]
+              _ = 1 := by ring⟩
+        else
+          let hv : p v ≠ 0 := q.1.2.resolve_left hu
+          ⟨((u, invR v hv * (u * t - 1)), (v, t)), by
+            calc u * t - invR v hv * (u * t - 1) * v
+                = u * t - (invR v hv * v) * (u * t - 1) := by ring
+              _ = u * t - 1 * (u * t - 1) := by rw [invR_mul v hv]
+              _ = 1 := by ring⟩
+      left_inv := fun m => by
+        rcases m with ⟨⟨⟨u, w⟩, ⟨v, z⟩⟩, hdet⟩
+        dsimp only
+        split_ifs with hu
+        · apply Subtype.ext
+          dsimp only
+          have h1 : 1 + v * w = u * z := by
+            calc 1 + v * w = (u * z - w * v) + v * w := by rw [hdet]
+              _ = u * z := by ring
+          have hz : invR u hu * (1 + v * w) = z := by
+            rw [h1, ← mul_assoc, invR_mul u hu, one_mul]
+          rw [hz]
+        · apply Subtype.ext
+          dsimp only
+          have h1 : u * z - 1 = v * w := by
+            calc u * z - 1 = u * z - (u * z - w * v) := by rw [hdet]
+              _ = v * w := by ring
+          have hv : p v ≠ 0 := (hcol ⟨((u, w), (v, z)), hdet⟩).resolve_left hu
+          have hw : invR v hv * (u * z - 1) = w := by
+            rw [h1, ← mul_assoc, invR_mul v hv, one_mul]
+          rw [hw]
+      right_inv := fun q => by
+        rcases q with ⟨⟨⟨u, v⟩, hp⟩, t⟩
+        dsimp only
+        split_ifs <;> rfl }
+
+private noncomputable def equivSL2Prim :
+    SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ≃
+      {p : (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ×
+        (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) //
+        parity7 p.1 ≠ 0 ∨ parity7 p.2 ≠ 0} ×
+      (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) :=
+  equivSL2Quad.trans (equivQuadPrimAux parity7 exists_inv_of_parity7_ne_zero
+    (fun m => col_parity_ne_zero (equivSL2Quad.symm m)))
+
+private noncomputable def equivPrim :
+    {p : (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ×
+      (GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) //
+      parity7 p.1 ≠ 0 ∨ parity7 p.2 ≠ 0} ≃
+      {r : Fin 2 × Fin 2 // r.1 ≠ 0 ∨ r.2 ≠ 0} ×
+        ((Fin 64 × Fin 128) × (Fin 64 × Fin 128)) where
+  toFun p :=
+    (⟨((equivR7 p.1.1).1, (equivR7 p.1.2).1), p.2⟩, ((equivR7 p.1.1).2, (equivR7 p.1.2).2))
+  invFun q :=
+    ⟨(equivR7.symm (q.1.1.1, q.2.1), equivR7.symm (q.1.1.2, q.2.2)), by
+      simpa [parity7] using q.1.2⟩
+  left_inv p := by
+    rcases p with ⟨⟨u, v⟩, hp⟩
+    apply Subtype.ext
+    exact Prod.ext (equivR7.symm_apply_apply u) (equivR7.symm_apply_apply v)
+  right_inv q := by
+    rcases q with ⟨⟨⟨r1, r2⟩, hr⟩, ⟨k1, k2⟩⟩
+    apply Prod.ext
+    · apply Subtype.ext
+      dsimp only
+      rw [equivR7.apply_symm_apply (r1, k1), equivR7.apply_symm_apply (r2, k2)]
+    · dsimp only
+      rw [equivR7.apply_symm_apply (r1, k1), equivR7.apply_symm_apply (r2, k2)]
+
+private noncomputable def equivSL2 :
+    SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ≃
+      ({r : Fin 2 × Fin 2 // r.1 ≠ 0 ∨ r.2 ≠ 0} ×
+        ((Fin 64 × Fin 128) × (Fin 64 × Fin 128))) ×
+      (Fin 2 × (Fin 64 × Fin 128)) :=
+  equivSL2Prim.trans (equivPrim.prodCongr equivR7)
+
+private theorem order_check_aux :
+    Finite SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) ∧
+      Nat.card SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) = 48 * 64 ^ 6 := by
+  refine ⟨Finite.of_equiv _ equivSL2.symm, ?_⟩
+  rw [Nat.card_congr equivSL2]
+  simp only [Nat.card_prod, Nat.card_fin]
+  have h3 : Nat.card {r : Fin 2 × Fin 2 // r.1 ≠ 0 ∨ r.2 ≠ 0} = 3 := by
+    rw [Nat.card_eq_fintype_card]
+    decide
+  rw [h3]
+  norm_num
+
+end OrderHelpers
 
 /-- Refutation of `cardSL2ModTwoPowSeven` (errata entry `A-2`). $\mathbb{Z}[i]/(2^7)$ is a local
 ring of order $4^7 = 2^{14}$ with residue field $\mathbb{F}_2$ (as $2 = -i(1+i)^2$), so
@@ -82,7 +594,11 @@ $|\mathrm{SL}(2, \mathbb{Z}[i]/(2^7))| = |\mathrm{SL}(2,\mathbb{F}_2)| \cdot (2^
 = 3298534883328$, whereas $46 \cdot 64^6 = 3161095929856$. (Both are below $10^{13}/3$, so the
 deduction $A_{10^{13}}(2^m) = \bar\Gamma/\bar\Gamma(2^m)$ on p. 59 is unaffected by this value.) -/
 theorem cardSL2ModTwoPowSeven_false : ¬ cardSL2ModTwoPowSeven := by
-  sorry
+  intro h
+  have hcard : Nat.card SL(2, GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}) = 48 * 64 ^ 6 :=
+    order_check_aux.2
+  rw [cardSL2ModTwoPowSeven] at h
+  omega
 
 /-- Concrete counterexample witness for `eqA5_false`, `lemmaA3_false`, and `lemmaA4_false`
 (`A-1`): $-I \in \bar\Gamma$ survives modulo 4, satisfies the RHS of (A.5), lies outside
@@ -94,14 +610,26 @@ theorem counterexample :
       (∀ i j, ((z.val : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im = 0) ∧
       (4 : ℤ) ∣ ((z.val : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re ∧
       QuotientGroup.mk' (GammaBarCong 4) z ∉ productSet U V (10 ^ 13) 4 := by
-  sorry
+  refine ⟨⟨-1, neg_one_mem_GammaBar⟩, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · intro hz
+    exact neg_one_not_mem_invSubgroup4 (GammaBarCong_four_le_invSubgroup4 hz)
+  · intro hz
+    exact neg_one_not_mem_invSubgroup4 (closure_gamma1_gamma2_le_invSubgroup4 hz)
+  · intro i j
+    fin_cases i <;> fin_cases j <;>
+      simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  · simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  · intro hmem
+    exact mk_neg_one_not_mem_map_invSubgroup4
+      (productSet_subset_map_invSubgroup4 closure_gamma1_gamma2_le_invSubgroup4
+        closure_gamma1_gamma3_le_invSubgroup4 (10 ^ 13) hmem)
 
 /-- Exact order check underlying `cardSL2ModTwoPowSeven_false` (`A-2`):
 $\mathrm{SL}(2, \mathbb{Z}[i]/(2^7))$ is finite of cardinality $48 \cdot 64^6 = 6 \cdot 2^{39}$. -/
 theorem order_check :
     let R := GaussianInt ⧸ Ideal.span {(2 : GaussianInt) ^ 7}
     Finite SL(2, R) ∧ Nat.card SL(2, R) = 48 * 64 ^ 6 := by
-  sorry
+  exact order_check_aux
 
 end Printed
 
