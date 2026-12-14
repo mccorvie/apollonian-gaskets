@@ -910,7 +910,8 @@ private lemma vGamma_eq_of_tag_eq {v : Fin 4 → ℤ} (hv : descartesForm v = 0)
   · change cGamma v (p₁.1 * p₁.2) = cGamma v (p₂.1 * p₂.2); linarith
   · change dGamma v (p₁.1 * p₁.2) = dGamma v (p₂.1 * p₂.2); linarith
 
-private lemma future_null_time_pos {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQuadruple v) (γ : Gamma) :
+private lemma future_null_time_pos {v : Fin 4 → ℤ}
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3) (γ : Gamma) :
     0 < stdInnerReal eLor (toRealVec (vGamma v γ)) := by
   have hv_null : lorB (toRealVec v) (toRealVec v) = 0 := by
     have h1 : 2 * lorB (toRealVec v) (toRealVec v) = descartesFormReal (toRealVec v) :=
@@ -924,7 +925,7 @@ private lemma future_null_time_pos {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQuad
     unfold stdInnerReal eLor toRealVec
     simp only [Fin.sum_univ_four]
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
-      exact_mod_cast hv.2.2.2.2.2.2.2
+      exact_mod_cast hv.2.2
     linarith
   have hw_eq : toRealVec (vGamma v γ) = (toRealMat γ.val.val).mulVec (toRealVec v) :=
     (toRealMat_mulVec γ.val.val v).symm
@@ -970,7 +971,8 @@ private lemma future_null_time_pos {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQuad
     nlinarith
   linarith
 
-private lemma ofGamma_isValid_local (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v)
+private lemma ofGamma_isValid_local (v : Fin 4 → ℤ)
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
     (γ : Gamma) (ha : 0 < aGamma v γ) :
     (ShiftedQuadForm.ofGamma v γ).IsValid := by
   have hw_desc : descartesForm (vGamma v γ) = 0 := by
@@ -1069,7 +1071,8 @@ private lemma frobNormInt_inv_mul_eq_lorB (g₁ g₂ : Gamma) :
     rw [hEq]
   rw [← h, hmul]
 
-private lemma frobNorm_first_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQuadruple v)
+private lemma frobNorm_first_quot_le {v : Fin 4 → ℤ}
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
     {D s : ℝ} {p₀ p' : Gamma × Gamma}
     (hocc₀ : occurs v D s p₀) (hocc' : occurs v D s p')
     (htag : tag v p' = tag v p₀) :
@@ -1078,7 +1081,7 @@ private lemma frobNorm_first_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQu
   have hR₀_pos : 0 < R₀ := by
     unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
-      exact_mod_cast hv.2.2.2.2.2.2.2
+      exact_mod_cast hv.2.2
     linarith
   have hv_null : lorB (toRealVec v) (toRealVec v) = 0 := by
     have h1 : 2 * lorB (toRealVec v) (toRealVec v) = descartesFormReal (toRealVec v) := lorB_self _
@@ -1159,7 +1162,8 @@ private lemma frobNorm_first_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQu
   rw [frobNormInt_inv_mul_eq_lorB]
   linarith
 
-private lemma frobNorm_prod_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQuadruple v)
+private lemma frobNorm_prod_quot_le {v : Fin 4 → ℤ}
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
     {D s : ℝ} {p₀ p' : Gamma × Gamma}
     (hocc₀ : occurs v D s p₀) (hocc' : occurs v D s p')
     (htag : tag v p' = tag v p₀) :
@@ -1169,7 +1173,7 @@ private lemma frobNorm_prod_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQua
   have hR₀_pos : 0 < R₀ := by
     unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
-      exact_mod_cast hv.2.2.2.2.2.2.2
+      exact_mod_cast hv.2.2
     linarith
   have hv_null : lorB (toRealVec v) (toRealVec v) = 0 := by
     have h1 : 2 * lorB (toRealVec v) (toRealVec v) = descartesFormReal (toRealVec v) := lorB_self _
@@ -1271,14 +1275,15 @@ private lemma frobNorm_prod_quot_le {v : Fin 4 → ℤ} (hv : IsPrimitiveRootQua
   rw [frobNormInt_inv_mul_eq_lorB]
   linarith
 
-private lemma card_pairs_same_tag_le (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v) :
+private lemma card_pairs_same_tag_le (v : Fin 4 → ℤ)
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3) :
     ∃ M_v : ℕ, ∀ (D s : ℝ) (P : Finset (Gamma × Gamma)), (∀ p ∈ P, occurs v D s p) →
       ∀ frakF : ShiftedQuadForm, (P.filter (fun p => tag v p = frakF)).card ≤ M_v := by
   let R₀ : ℝ := stdInnerReal eLor (toRealVec v)
   have hR₀_pos : 0 < R₀ := by
     unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
-      exact_mod_cast hv.2.2.2.2.2.2.2
+      exact_mod_cast hv.2.2
     linarith
   let B₁ : ℝ := 5400 * R₀
   let B₂ : ℝ := 2 * (600 * R₀ + 1) * (600 * R₀)
@@ -1325,7 +1330,8 @@ private lemma card_pairs_same_tag_le (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQu
     _ ≤ (2 * ⌊B₁⌋₊ + 1) ^ 16 * (2 * ⌊B₂⌋₊ + 1) ^ 16 := Nat.mul_le_mul hS₁_card hS₂_card
 
 private noncomputable def boundedFormFamilyOfOccurs {v : Fin 4 → ℤ}
-    (hv : IsPrimitiveRootQuadruple v) {D s : ℝ} {P : Finset (Gamma × Gamma)}
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
+    {D s : ℝ} {P : Finset (Gamma × Gamma)}
     (hP : ∀ p ∈ P, occurs v D s p) (hs : 1 < s) :
     BoundedFormFamily (s * s ^ D) (1 / 100) (16 * (stdInnerReal eLor (toRealVec v) + 1)) := by
   classical
@@ -1333,7 +1339,7 @@ private noncomputable def boundedFormFamilyOfOccurs {v : Fin 4 → ℤ}
   have hR₀_pos : 0 < R₀ := by
     unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
-      exact_mod_cast hv.2.2.2.2.2.2.2
+      exact_mod_cast hv.2.2
     linarith
   have hv_null : lorB (toRealVec v) (toRealVec v) = 0 := by
     have h1 : 2 * lorB (toRealVec v) (toRealVec v) = descartesFormReal (toRealVec v) := lorB_self _
@@ -1486,7 +1492,7 @@ theorem lemma5_10_pairs (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v) (D
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
       exact_mod_cast hv.2.2.2.2.2.2.2
     linarith
-  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v hv
+  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v ⟨hv.1, hv.2.1, hv.2.2.2.2.2.2.2⟩
   obtain ⟨K510, h510⟩ := lemma5_10 (1 / 100) (16 * (R₀ + 1)) (by norm_num) (by positivity)
   refine ⟨2 * K510 * M_v, fun s P hP a f _ _ => ?_⟩
   classical
@@ -1494,7 +1500,7 @@ theorem lemma5_10_pairs (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v) (D
   · simp [inClass]
   have hs : 1 < s := (hP p₀ hp₀).1
   have hT_pos : 0 < s * s ^ D := mul_pos (by linarith) (Real.rpow_pos_of_pos (by linarith) D)
-  let F := boundedFormFamilyOfOccurs hv hP hs
+  let F := boundedFormFamilyOfOccurs ⟨hv.1, hv.2.1, hv.2.2.2.2.2.2.2⟩ hP hs
   set S := inClass v P f
   let I := S.image (tag v)
   have hI_sub : I ⊆
@@ -3983,7 +3989,7 @@ theorem prop5_14_pairs (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v)
     have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
       exact_mod_cast hv.2.2.2.2.2.2.2
     linarith
-  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v hv
+  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v ⟨hv.1, hv.2.1, hv.2.2.2.2.2.2.2⟩
   obtain ⟨C514, hC514_pos, h514⟩ := prop5_14 (1 / 100) (16 * (R₀ + 1)) ε
     (by norm_num) (by positivity) hε
   refine ⟨((M_v : ℝ) + 1) * C514, by positivity, fun s P hP p hp M hM => ?_⟩
@@ -3994,7 +4000,7 @@ theorem prop5_14_pairs (v : Fin 4 → ℤ) (hv : IsPrimitiveRootQuadruple v)
     have h2 := two_le_frobNormInt_gamma p.2
     linarith [hocc.2.2.1.2]
   have hT_ge1 : 1 ≤ s * s ^ D := by nlinarith
-  let F := boundedFormFamilyOfOccurs hv hP hs
+  let F := boundedFormFamilyOfOccurs ⟨hv.1, hv.2.1, hv.2.2.2.2.2.2.2⟩ hP hs
   have hfrakF : tag v p ∈ F.forms := Finset.mem_image.mpr ⟨p, hp, rfl⟩
   let Φ : (Gamma × Gamma) × (ℤ × ℤ) × (ℤ × ℤ) → ShiftedQuadForm × (ℤ × ℤ) × (ℤ × ℤ) :=
     fun t => (tag v t.1, t.2)
@@ -4066,5 +4072,146 @@ theorem pairCountsWitness (D : ℝ) (hD : 3 ≤ D) :
       intro x y
       simp⟩
   · simp [hits, symBox]
+
+/-- Paper: §5.2, Lemma 5.10, eq. (5.40), p. 34 (positive primitive null cone form for `swapCoord`
+compatibility, `E-207`, `E-527`). -/
+theorem lemma5_10_pairs_of_cone (v : Fin 4 → ℤ)
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3) (D : ℝ) :
+    ∃ K : ℕ, ∀ (s : ℝ) (P : Finset (Gamma × Gamma)), (∀ p ∈ P, occurs v D s p) →
+      ∀ (a : ℤ) (f : BinaryQuadForm), f.IsPrimitive → f.disc = -4 * a ^ 2 →
+        (inClass v P f).card ≤ K := by
+  let R₀ : ℝ := stdInnerReal eLor (toRealVec v)
+  have hR₀_pos : 0 < R₀ := by
+    unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
+    have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
+      exact_mod_cast hv.2.2
+    linarith
+  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v hv
+  obtain ⟨K510, h510⟩ := lemma5_10 (1 / 100) (16 * (R₀ + 1)) (by norm_num) (by positivity)
+  refine ⟨2 * K510 * M_v, fun s P hP a f _ _ => ?_⟩
+  classical
+  rcases P.eq_empty_or_nonempty with rfl | ⟨p₀, hp₀⟩
+  · simp [inClass]
+  have hs : 1 < s := (hP p₀ hp₀).1
+  have hT_pos : 0 < s * s ^ D := mul_pos (by linarith) (Real.rpow_pos_of_pos (by linarith) D)
+  let F := boundedFormFamilyOfOccurs hv hP hs
+  set S := inClass v P f
+  let I := S.image (tag v)
+  have hI_sub : I ⊆
+      (@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk f)
+        (Classical.decPred _) F.forms) ∪
+      (@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk ⟨f.A, -f.B, f.C⟩)
+        (Classical.decPred _) F.forms) := by
+    intro frakF hF
+    rcases Finset.mem_image.mp hF with ⟨p, hp, rfl⟩
+    have hpP : p ∈ P := (Finset.mem_filter.mp hp).1
+    have hpgl : (tag v p).form ∈ glClass f := (Finset.mem_filter.mp hp).2
+    have hmemF : tag v p ∈ F.forms := Finset.mem_image.mpr ⟨p, hpP, rfl⟩
+    rw [Finset.mem_union]
+    rcases mem_glClass_imp_sl2Class hpgl with h1 | h2
+    · exact Or.inl (Finset.mem_filter.mpr ⟨hmemF, h1⟩)
+    · exact Or.inr (Finset.mem_filter.mpr ⟨hmemF, h2⟩)
+  have hI_card : I.card ≤ 2 * K510 := by
+    calc I.card
+        ≤ ((@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk f)
+              (Classical.decPred _) F.forms) ∪
+           (@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk ⟨f.A, -f.B, f.C⟩)
+              (Classical.decPred _) F.forms)).card := Finset.card_le_card hI_sub
+      _ ≤ (@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk f)
+              (Classical.decPred _) F.forms).card +
+          (@Finset.filter _ (fun frakF => SL2Class.mk frakF.form = SL2Class.mk ⟨f.A, -f.B, f.C⟩)
+              (Classical.decPred _) F.forms).card := Finset.card_union_le _ _
+      _ ≤ K510 + K510 := Nat.add_le_add (h510 (s * s ^ D) hT_pos F (SL2Class.mk f))
+          (h510 (s * s ^ D) hT_pos F (SL2Class.mk ⟨f.A, -f.B, f.C⟩))
+      _ = 2 * K510 := by omega
+  have hfiber : ∀ frakF ∈ I, (S.filter (fun p => tag v p = frakF)).card ≤ M_v := by
+    intro frakF _
+    have hsub : S.filter (fun p => tag v p = frakF) ⊆ P.filter (fun p => tag v p = frakF) := by
+      intro p hp
+      rw [Finset.mem_filter] at hp ⊢
+      exact ⟨(Finset.mem_filter.mp hp.1).1, hp.2⟩
+    exact le_trans (Finset.card_le_card hsub) (hMv D s P hP frakF)
+  calc S.card = ∑ frakF ∈ I, (S.filter (fun p => tag v p = frakF)).card :=
+        Finset.card_eq_sum_card_fiberwise (fun p hp => Finset.mem_image.mpr ⟨p, hp, rfl⟩)
+    _ ≤ ∑ _frakF ∈ I, M_v := Finset.sum_le_sum hfiber
+    _ = I.card * M_v := by rw [Finset.sum_const, smul_eq_mul]
+    _ ≤ 2 * K510 * M_v := Nat.mul_le_mul_right M_v hI_card
+
+/-- Paper: §5.2, Proposition 5.14, eq. (5.47), p. 36 (positive primitive null cone form for
+`swapCoord` compatibility in §9, `E-207`, `E-527`). -/
+theorem prop5_14_pairs_of_cone (v : Fin 4 → ℤ)
+    (hv : descartesForm v = 0 ∧ IsPrimitiveQuadruple v ∧ 0 < v 0 + v 1 + v 2 + v 3)
+    (D ε : ℝ) (hε : 0 < ε) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (s : ℝ) (P : Finset (Gamma × Gamma)), (∀ p ∈ P, occurs v D s p) →
+      ∀ p ∈ P, ∀ M : ℕ, 1 ≤ M →
+        ((hits v P p M).card : ℝ) ≤ C * (s * s ^ D * M) ^ ε * ((M : ℝ) ^ 2 + s * s ^ D * M) := by
+  let R₀ : ℝ := stdInnerReal eLor (toRealVec v)
+  have hR₀_pos : 0 < R₀ := by
+    unfold R₀ stdInnerReal eLor toRealVec; simp only [Fin.sum_univ_four]
+    have hsum : (0 : ℝ) < (v 0 : ℝ) + (v 1 : ℝ) + (v 2 : ℝ) + (v 3 : ℝ) := by
+      exact_mod_cast hv.2.2
+    linarith
+  obtain ⟨M_v, hMv⟩ := card_pairs_same_tag_le v hv
+  obtain ⟨C514, hC514_pos, h514⟩ := prop5_14 (1 / 100) (16 * (R₀ + 1)) ε
+    (by norm_num) (by positivity) hε
+  refine ⟨((M_v : ℝ) + 1) * C514, by positivity, fun s P hP p hp M hM => ?_⟩
+  classical
+  have hocc := hP p hp
+  have hs : 1 < s := hocc.1
+  have hsD_gt1 : 1 < s ^ D := by
+    have h2 := two_le_frobNormInt_gamma p.2
+    linarith [hocc.2.2.1.2]
+  have hT_ge1 : 1 ≤ s * s ^ D := by nlinarith
+  let F := boundedFormFamilyOfOccurs hv hP hs
+  have hfrakF : tag v p ∈ F.forms := Finset.mem_image.mpr ⟨p, hp, rfl⟩
+  let Φ : (Gamma × Gamma) × (ℤ × ℤ) × (ℤ × ℤ) → ShiftedQuadForm × (ℤ × ℤ) × (ℤ × ℤ) :=
+    fun t => (tag v t.1, t.2)
+  have hmem_sol : ∀ t ∈ hits v P p M, Φ t ∈ matchingFormSolutions F.forms (tag v p) M := by
+    intro t ht
+    simp only [hits, Finset.mem_filter, Finset.mem_product] at ht
+    simp only [matchingFormSolutions, Φ, Finset.mem_filter, Finset.mem_product]
+    exact ⟨⟨Finset.mem_image.mpr ⟨t.1, ht.1.1, rfl⟩, ht.1.2⟩, ht.2⟩
+  have hfiber : ∀ y ∈ matchingFormSolutions F.forms (tag v p) M,
+      ((hits v P p M).filter (fun t => Φ t = y)).card ≤ M_v := by
+    intro y _
+    set Fy := (hits v P p M).filter (fun t => Φ t = y)
+    have hinj : Set.InjOn Prod.fst (Fy : Set ((Gamma × Gamma) × (ℤ × ℤ) × (ℤ × ℤ))) := by
+      intro t₁ ht₁ t₂ ht₂ heq
+      have h1 : Φ t₁ = y := (Finset.mem_filter.mp (Finset.mem_coe.mp ht₁)).2
+      have h2 : Φ t₂ = y := (Finset.mem_filter.mp (Finset.mem_coe.mp ht₂)).2
+      have h2eq : t₁.2 = t₂.2 := (congrArg Prod.snd h1).trans (congrArg Prod.snd h2).symm
+      exact Prod.ext heq h2eq
+    have himg : Fy.image Prod.fst ⊆ P.filter (fun p' => tag v p' = y.1) := by
+      intro p' hp'
+      rcases Finset.mem_image.mp hp' with ⟨t, ht, rfl⟩
+      have hhit := (Finset.mem_filter.mp ht).1
+      have hphi : Φ t = y := (Finset.mem_filter.mp ht).2
+      have hpP : t.1 ∈ P := (Finset.mem_product.mp (Finset.mem_filter.mp hhit).1).1
+      exact Finset.mem_filter.mpr ⟨hpP, congrArg Prod.fst hphi⟩
+    calc Fy.card = (Fy.image Prod.fst).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ (P.filter (fun p' => tag v p' = y.1)).card := Finset.card_le_card himg
+      _ ≤ M_v := hMv D s P hP y.1
+  have hcard_le : (hits v P p M).card ≤ (matchingFormSolutions F.forms (tag v p) M).card * M_v := by
+    calc (hits v P p M).card
+        = ∑ y ∈ matchingFormSolutions F.forms (tag v p) M,
+            ((hits v P p M).filter (fun t => Φ t = y)).card :=
+          Finset.card_eq_sum_card_fiberwise hmem_sol
+      _ ≤ ∑ _y ∈ matchingFormSolutions F.forms (tag v p) M, M_v := Finset.sum_le_sum hfiber
+      _ = (matchingFormSolutions F.forms (tag v p) M).card * M_v := by
+          rw [Finset.sum_const, smul_eq_mul]
+  have h514_bound := h514 (s * s ^ D) hT_ge1 F (tag v p) hfrakF M hM
+  have hcardR : ((hits v P p M).card : ℝ) ≤
+      ((matchingFormSolutions F.forms (tag v p) M).card : ℝ) * (M_v : ℝ) := by
+    exact_mod_cast hcard_le
+  have hMv_le : (M_v : ℝ) ≤ (M_v : ℝ) + 1 := by linarith
+  have hprod_le : ((matchingFormSolutions F.forms (tag v p) M).card : ℝ) * (M_v : ℝ) ≤
+      (C514 * (s * s ^ D * (M : ℝ)) ^ ε * ((M : ℝ) ^ 2 + s * s ^ D * (M : ℝ))) *
+        ((M_v : ℝ) + 1) :=
+    mul_le_mul h514_bound hMv_le (Nat.cast_nonneg M_v) (by positivity)
+  linarith [hcardR, hprod_le,
+    show (C514 * (s * s ^ D * (M : ℝ)) ^ ε * ((M : ℝ) ^ 2 + s * s ^ D * (M : ℝ))) *
+      ((M_v : ℝ) + 1) =
+      ((M_v : ℝ) + 1) * C514 * (s * s ^ D * (M : ℝ)) ^ ε * ((M : ℝ) ^ 2 + s * s ^ D * (M : ℝ))
+      by ring]
 
 end Apollonian.Sec5b

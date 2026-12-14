@@ -5300,4 +5300,36 @@ theorem pairJoint (D : ℝ) (hD : 3 ≤ D) :
   · simp only [tag, one_mul, fig1_S1S2_ofGamma_eq]; decide
   · rw [Ssum_one]; exact one_ne_zero
 
+/-- Paper: §5.2, Lemma 5.9, eq. (5.33), p. 32 (gcd-sharpened form for odd `u` at even `q₀` in §9).
+Same uniform bound as `lemma5_9`, keeping `Int.gcd (f(m, -n) - f'(m', -n')) q₀` in place of
+`|f(m, -n) - f'(m', -n')|` (valid even when the two evaluations are equal). -/
+theorem lemma5_9_gcd :
+    ∃ C : ℝ, 0 < C ∧
+      ∀ (q q₀ : ℕ), 1 ≤ q₀ → 1 ≤ q → q₀ ∣ q →
+      ∀ (frakF frakF' : ShiftedQuadForm), frakF.IsValid → frakF'.IsValid →
+      frakF.shift = frakF'.shift →
+      ∀ (n m n' m' u₀ : ℤ), Int.gcd u₀ q₀ = 1 →
+        ‖Ssum q q₀ frakF frakF' n m n' m' u₀‖ ≤
+          C * ((q : ℝ) / (q₀ : ℝ)) ^ 5 *
+            (((Int.gcd (frakF.shift ^ 2) (q₀ : ℤ) : ℕ) : ℝ) / (q : ℝ) ^ (9 / 8 : ℝ)) *
+            ((Int.gcd (frakF.form.eval m (-n) - frakF'.form.eval m' (-n')) (q₀ : ℤ) : ℕ) : ℝ) ^ (1 / 2 : ℝ) := by
+  refine ⟨2 ^ 15, by norm_num, fun q q₀ hq₀ hq hdvd frakF frakF' hF hF' ha n m n' m' u₀ hu₀ => ?_⟩
+  have haux := lemma5_9_aux q q₀ hq₀ hq hdvd frakF frakF' hF hF' ha n m n' m' u₀ hu₀
+  have h2_le : (if 2 ∣ q then (2 ^ 15 : ℝ) else 1) ≤ (2 ^ 15 : ℝ) := by
+    split_ifs <;> norm_num
+  have hpos : 0 ≤ ((q : ℝ) / (q₀ : ℝ)) ^ 5 *
+      (((Int.gcd (frakF.shift ^ 2) (q₀ : ℤ) : ℕ) : ℝ) / (q : ℝ) ^ (9 / 8 : ℝ)) *
+      ((Int.gcd (frakF.form.eval m (-n) - frakF'.form.eval m' (-n')) (q₀ : ℤ) : ℕ) : ℝ) ^ (1 / 2 : ℝ) := by
+    positivity
+  calc ‖Ssum q q₀ frakF frakF' n m n' m' u₀‖
+      ≤ (if 2 ∣ q then (2 ^ 15 : ℝ) else 1) * (((q : ℝ) / (q₀ : ℝ)) ^ 5 *
+          (((Int.gcd (frakF.shift ^ 2) (q₀ : ℤ) : ℕ) : ℝ) / (q : ℝ) ^ (9 / 8 : ℝ)) *
+          ((Int.gcd (frakF.form.eval m (-n) - frakF'.form.eval m' (-n')) (q₀ : ℤ) : ℕ) : ℝ) ^ (1 / 2 : ℝ)) := by
+        simpa only [mul_assoc] using haux
+    _ ≤ (2 ^ 15 : ℝ) * (((q : ℝ) / (q₀ : ℝ)) ^ 5 *
+          (((Int.gcd (frakF.shift ^ 2) (q₀ : ℤ) : ℕ) : ℝ) / (q : ℝ) ^ (9 / 8 : ℝ)) *
+          ((Int.gcd (frakF.form.eval m (-n) - frakF'.form.eval m' (-n')) (q₀ : ℤ) : ℕ) : ℝ) ^ (1 / 2 : ℝ)) :=
+        mul_le_mul_of_nonneg_right h2_le hpos
+    _ = _ := by ring
+
 end Apollonian.Sec5b
