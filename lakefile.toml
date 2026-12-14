@@ -20,6 +20,12 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.36.0"
 
+# Apache-2.0 Lean v4.36.0 reusable libraries (PaperLib + transitive TauCeti@v4.36.0):
+[[require]]
+name = "FormalPapers"
+git = "https://github.com/google-deepmind/formal-papers"
+rev = "6fbdced1be1cb1154052f19f5ca64052e32dc819"
+
 # Keep heavy optional external dependencies in their own [[lean_lib]] so PR checks
 # (`lake build Apollonian Challenge Main`) never have to compile 1,000+ external modules.
 # [[lean_lib]]
