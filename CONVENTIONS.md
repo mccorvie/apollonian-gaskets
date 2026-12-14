@@ -42,10 +42,18 @@ Definitions used across two or more sections are settled and built green on `mai
 
 ## 4. Literature Results (`standard_result` Policy)
 
-Quoted external literature theorems (proved outside Bourgain–Kontorovich + Varjú) may be declared using `import Apollonian.Meta.StandardResult` + `public standard_result` ONLY with Integrator & Owner approval and exact citation (`Standard result: [ref], Theorem X.Y, p. Z`). Initial candidate list (held in `.agent/STATE.md` for owner review):
-1. **Lemma 2.3** (Fuchs [22], Strong Approximation for $\Gamma/\Gamma(q)$) — note: parts (1)–(3) could either be `standard_result` or proved directly from Lemma 2.2 + Varjú's Appendix!
-2. **Theorem 4.1 & Remark 4.2** (Patterson–Sullivan–Lax–Phillips [35, 38, 47] spectral decomposition of $\Delta$ on $\Gamma \backslash \mathbb{H}^3$ and $\delta(\Gamma) > 1$).
-3. **Theorem 4.4** (Kontorovich–Oh [33, Prop. 5.3], mixing rate of matrix coefficients in $\mathrm{SL}_2(\mathbb{C})$).
-4. **Theorem 4.5** (Vinogradov [49, Theorem 2.2], effective bisector counting for $\Gamma < \mathrm{SL}_2(\mathbb{C})$).
-5. **Kloosterman/Salié $3/4$ bound** ([32], used in Lemmas 5.7 & 5.9 — elementary to prove or cite).
-6. **Selberg + Brooks/Burger/Bourgain–Gamburd–Sarnak** ([44], [15, 16], [13, Thms. 1.2 & 2.1], bridging geometric & combinatorial spectral gap in Appendix & Theorem 4.3).
+Quoted external literature theorems (proved outside Bourgain–Kontorovich + Varjú) may be declared using `import Apollonian.Meta.StandardResult` + `public standard_result` ONLY with Integrator & Owner approval and exact citation (`Standard result: [ref], Theorem X.Y, p. Z`). Owner-approved conditional formalization boundary (full citations from manuscript References, pp. 60–62):
+1. **Lemma 2.3** (Fuchs [22], *Arithmetic properties of Apollonian circle packings*, Princeton Thesis, 2010) — **PROVED OUTRIGHT FROM SCRATCH** in `Apollonian/Sec2c.lean` (no `standard_result` needed!).
+2. **Theorem 4.1, infinite-volume $\delta \in (0, 2)$, Remark 4.2 ($\delta > 1$), & eq. (4.7) Duality:**
+   - Patterson [38], *The limit set of a Fuchsian group*, Acta Math. 136 (1976), 241–273 (§3, pp. 249–256);
+   - Sullivan [47], *Entropy, Hausdorff measures old and new, and limit sets of geometrically finite Kleinian groups*, Acta Math. 153(3–4) (1984), 259–277 (Thm. 1, Thm. 2.17, Cor. 2.22, pp. 260, 267–274; Beardon 1968 for $0 < \delta < 2$ under infinite covolume);
+   - Lax–Phillips [35], *The asymptotic distribution of lattice points in Euclidean and non-Euclidean space*, J. Funct. Anal. 46 (1982), 280–350 (Thms. 5.1 & 8.3, pp. 308, 336);
+   - Boyd (1973) / McMullen (1998) for the Apollonian Hausdorff dimension bounds $1 < \delta(\Gamma) < 2$;
+   - Gelfand–Graev–Pjateckii-Shapiro [24], *Representation Theory and Automorphic Functions*, Generalized Functions vol. 6, Nauka (1966) (Ch. 1 §5, Duality Theorem, cited at eq. (4.7), pp. 18–19).
+3. **Theorem 4.4** (mixing rate of matrix coefficients in $\mathrm{SL}_2(\mathbb{C})$): Kontorovich–Oh [33], *Apollonian circle packings and closed horospheres on hyperbolic 3-manifolds*, J. Am. Math. Soc. 24(3) (2011), 603–648 (Prop. 5.3, p. 628); Cowling–Haagerup–Howe [20], *Almost $L^2$ matrix coefficients*, J. Reine Angew. Math. 387 (1988), 97–110 (Thm. 2, p. 99).
+4. **Theorem 4.5** (effective bisector counting for $\Gamma < \mathrm{SL}_2(\mathbb{Z}[i])$): Vinogradov [49], *Effective bisector estimate with application to Apollonian circle packings*, IMRN (2013), arXiv:1204.5498v1 (Thm. 2.2, generalizing Bourgain–Kontorovich–Sarnak [12] and Good [25, Thm. 4]), adapted in §4.4 (pp. 19–20) to $\mathrm{SL}_2(\mathbb{C})$ Cartan bisectors with explicit antipodal second-direction measure (`E-404`).
+5. **Kloosterman/Salié $3/4$ bound** ([32], Lemmas 5.7 & 5.9) — **PROVED OUTRIGHT FROM SCRATCH** in `Apollonian/Sec5b1.lean` via `PaperLib` (no `standard_result` needed!).
+6. **Selberg + Brooks/Burger/Bourgain–Gamburd–Sarnak** (combinatorial-to-geometric spectral gap bridge):
+   - Selberg [44], *On the estimation of Fourier coefficients of modular forms*, Proc. Symp. Pure Math. VII (1965), 1–15, combined with Brooks [15], J. Differ. Geom. 23(1) (1986), 97–107 & [16] (2007) — used ONLY for `Appendix.selbergBrooks_Gamma1` (`Gamma2` is reduced by conjugation in `Appendixc.lean`);
+   - Bourgain–Gamburd–Sarnak [13], *Generalization of Selberg's 3/16 theorem and affine sieve*, Acta Math. 207 (2011), 255–290 (Thms. 1.2 & 2.1, pp. 257–262) — used ONLY for `Sec4.bgs_transfer_apollonian` (lifting Varjú's proved `Appendix.theoremA1` to the hyperbolic Laplacian on $\bar\Gamma(q)\backslash\mathbb{H}^3$).
+7. **Section 5.1 infinite-volume hyperbolic counting sketches** (Lemmas 5.1, 5.3, 5.4 — deduced in §5.1 pp. 20–27 from Theorems 4.3, 4.4, 4.5 & Kontorovich–Oh [33] / Vinogradov [49], with Lemma 5.2 Diophantine Nullstellensatz proved outright).
