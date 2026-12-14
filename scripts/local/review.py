@@ -17,7 +17,9 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -185,22 +187,53 @@ def main(argv: list[str] | None = None) -> int:
         wall=wall,
     )
     log_path = audit_dir / "log.txt"
+    run_id = f"rev-{args.role}-{args.task_id}-{uuid.uuid4().hex[:8]}"
+    started = time.time()
+    started_iso = db.utc_now()
     with log_path.open("w", encoding="utf-8") as lf:
-        subprocess.run(cmd, cwd=audit_dir, env=env, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT)
+        proc = subprocess.run(cmd, cwd=audit_dir, env=env, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT)
+    duration_s = round(time.time() - started, 2)
+    exit_code = proc.returncode
+    usage = adapter.parse_usage(log_path, audit_dir)
 
     out_file = audit_dir / out_name
     verdict_obj = parse_marked_verdict(out_file.read_text(encoding="utf-8"), marker) if out_file.is_file() else None
+    outcome = (verdict_obj or {}).get("verdict") or ("ready" if out_file.is_file() else "failed")
+
+    conn = db.connect(root)
+    try:
+        conn.execute(
+            """
+            INSERT INTO runs(run_id, task_id, role, provider, model, effort, started_at, ended_at,
+                             duration_s, exit_code, tokens_in, tokens_out, outcome, log_dir)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id, args.task_id, args.role, spec.provider, spec.model, spec.effort,
+                started_iso, db.utc_now(), duration_s, exit_code, usage.get("tokens_in"),
+                usage.get("tokens_out"), outcome, str(audit_dir),
+            ),
+        )
+    finally:
+        conn.close()
+    append_event(root, "runs", {
+        "run_id": run_id, "task_id": args.task_id, "role": args.role, "provider": spec.provider,
+        "model": spec.model, "effort": spec.effort, "duration_s": duration_s,
+        "exit_code": exit_code, "outcome": outcome, **usage,
+    })
     append_event(root, "reviews", {
+        "run_id": run_id,
         "task_id": args.task_id,
         "role": args.role,
         "provider": spec.provider,
         "model": spec.model,
+        "duration_s": duration_s,
         "pages": args.pages,
         "tex_lines": actual_tex_range,
         "verdict": verdict_obj,
         "out_file": str(out_file),
     })
-    print(json.dumps({"out_file": str(out_file), "verdict": verdict_obj}, indent=2))
+    print(json.dumps({"out_file": str(out_file), "duration_s": duration_s, "verdict": verdict_obj}, indent=2))
     return 0 if out_file.is_file() else 1
 
 

@@ -30,6 +30,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -107,7 +108,38 @@ def run_fixer(root: Path, wt: Path, mod: str, errs: str, fixer_cmd: str = "") ->
         role="fixer",
         wall=wall,
     )
+    run_id = f"fix-{mod.replace('.', '_')}-{uuid.uuid4().hex[:8]}"
+    started = time.time()
+    started_iso = db.utc_now()
     r = run(cmd, cwd=wt, env=env)
+    duration_s = round(time.time() - started, 2)
+    outcome = "ready" if r.returncode == 0 else "failed"
+    log_dir = root / ".agent" / "logs" / run_id
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "log.txt"
+    log_path.write_text(r.stdout + r.stderr, encoding="utf-8")
+    usage = adapter.parse_usage(log_path, wt)
+    conn = db.connect(root)
+    try:
+        conn.execute(
+            """
+            INSERT INTO runs(run_id, task_id, role, provider, model, effort, started_at, ended_at,
+                             duration_s, exit_code, tokens_in, tokens_out, outcome, log_dir)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id, 0, "fixer", spec.provider, spec.model, spec.effort,
+                started_iso, db.utc_now(), duration_s, r.returncode, usage.get("tokens_in"),
+                usage.get("tokens_out"), outcome, str(log_dir),
+            ),
+        )
+    finally:
+        conn.close()
+    append_event(root, "runs", {
+        "run_id": run_id, "task_id": 0, "role": "fixer", "provider": spec.provider,
+        "model": spec.model, "effort": spec.effort, "duration_s": duration_s,
+        "exit_code": r.returncode, "outcome": outcome, **usage,
+    })
     return r.returncode == 0
 
 
