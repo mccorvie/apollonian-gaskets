@@ -1,0 +1,13 @@
+{
+  "id": "A-2",
+  "chapter": "Appendix",
+  "item": "Appendix, proof of Lemma A.4 for p = 2, p. 59",
+  "page": 59,
+  "kind": "false-as-printed",
+  "summary": "The displayed equality |SL(2, Z[i]/(2^7))| = 46 · 64^6 is false: the true order is 48 · 64^6 = 6 · 2^39 = 3,298,534,883,328 (versus 46 · 64^6 = 3,161,095,929,856). Both values are below 10^13 / 3, so the conclusion A_{10^13}(2^m) = Γ̄/Γ̄(2^m) survives.",
+  "evidence": "R = Z[i]/(2^7) is a local ring of size 2^14 with maximal ideal J = (1+i)R of size 2^13. There are |R|^2 - |J|^2 = 2^28 - 2^26 primitive first columns and |R| = 2^14 determinant-1 completions per column, giving |SL(2, R)| = (2^28 - 2^26) · 2^14 = 48 · 64^6 = 6 · 2^39.",
+  "checked_by": ["digester-3", "refuter-task-3", "reviewer-task-3"],
+  "settlement_wording": "The index is at most |SL(2, Z[i]/(2^7))| = 48 · 64^6 = 6 · 2^39 < 10^13 / 3.",
+  "lean_names": ["Apollonian.Appendix.Printed.order_check"],
+  "refutation_name": "Apollonian.Appendix.Printed.cardSL2ModTwoPowSeven_false"
+}

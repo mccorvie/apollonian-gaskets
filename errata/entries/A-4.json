@@ -1,0 +1,12 @@
+{
+  "id": "A-4",
+  "chapter": "Appendix",
+  "item": "Theorem A.1 (p. 53) vs Theorem 4.3 (p. 18)",
+  "page": "18, 53",
+  "kind": "imprecise",
+  "summary": "Theorem 4.3 is stated for an arbitrary geometrically finite discrete subgroup Γ < SL(2, Z[i]) with δ > 1, whereas Varjú's Appendix proves Theorem A.1 specifically for the explicit three-generator Apollonian lift Γ̄.",
+  "evidence": "Page 18 states Theorem 4.3 'Given Γ as above' and cites the Appendix; pp. 52–53 restrict immediately to the explicit matrices (A.1)–(A.2) of the Apollonian group.",
+  "checked_by": ["reviewer-task-3"],
+  "settlement_wording": "Clarify that the Appendix proves Theorem 4.3 for the Apollonian group of Lemma 2.2 via [13, Theorems 1.2 and 2.1].",
+  "lean_names": ["Apollonian.Appendix.theoremA1"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "A-3",
+  "chapter": "Appendix",
+  "item": "Appendix, λ1' and Lemma A.2 edge cases, pp. 53–55",
+  "page": "53-55",
+  "kind": "imprecise",
+  "summary": "At q = 1 the quotient group is trivial so T_{G,S} = [1] has no second eigenvalue λ1'; in Lemma A.2, S ∩ G_i can be empty (e.g. G = 1, S = ∅, or G = C_2^2, S = {a, a+b}, G_1 = ⟨a⟩, G_2 = ⟨b⟩), making |S ∩ G_i|/|S| or λ1'(G_i, S ∩ G_i) degenerate.",
+  "evidence": "For G = C_2^2 with symmetric generating set S = {a, a+b} and subgroups H_1 = ⟨a⟩, H_2 = ⟨b⟩, G = H_1 H_2 holds while S ∩ H_2 = ∅. At q = 1 the matrix has size 1×1 and the orthogonal complement of constants is {0}.",
+  "checked_by": ["reviewer-task-3"],
+  "settlement_wording": "Set λ1' = 0 on the one-point group; use spectrum with multiplicity for any nonempty symmetric set; assign empty intersections S ∩ G_i weight 0 in Lemma A.2 and treat the trivial ambient group separately.",
+  "lean_names": [
+    "Apollonian.Appendix.lemmaA2",
+    "Apollonian.Appendix.theoremA1"
+  ]
+}

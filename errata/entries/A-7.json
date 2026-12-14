@@ -1,0 +1,12 @@
+{
+  "id": "A-7",
+  "chapter": "Appendix",
+  "item": "Appendix, proof of Lemma A.4 (p = 2 lifting induction), pp. 57–59",
+  "page": "57-59",
+  "kind": "false-as-printed",
+  "summary": "The induction hypothesis h_j ≡ I (mod 4) with perturbations x_j ≡ 0 (mod 2^{m-4}) does not ensure det(h_j + x_j) ≡ 1 (mod 2^m) or cancel mixed terms modulo 2^m; trace zero alone does not suffice.",
+  "evidence": "At m = 8 (mod 256) with B = γ_3, E = E_{12}, take h_1 = [[77, -16], [4, 69]], h_2 = [[69, -16], [4, 77]], h_3 = I (all ≡ I mod 4 and in Γ_1, with h_1 B h_2 B^{-1} = I), x_1 = 16 [[2, 15], [4, -2]], x_2 = 0, x_3 = 16 E. Then I + x_1, I + x_3 ∈ Γ_1 are ≡ I (mod 4), tr(x_j) = 0, and g = (I+x_1) B^2 (I+x_3) B^{-2} satisfies g - I ≡ 128i [[-1, 1], [0, 1]] (mod 256), yet det(h_1 + x_1) = -11199 ≡ 65 ≢ 1 (mod 256).",
+  "checked_by": ["reviewer-task-3"],
+  "settlement_wording": "Maintain the stronger induction hypothesis h_j ≡ I (mod 16) throughout the p = 2 lifting step (the base starts at I and every correction preserves mod 16, killing all cross terms mod 2^m); for p = 3 maintain h_j ≡ I (mod 3).",
+  "lean_names": ["Apollonian.Appendix.lemmaA4"]
+}

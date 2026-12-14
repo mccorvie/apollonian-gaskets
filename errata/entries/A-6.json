@@ -1,0 +1,12 @@
+{
+  "id": "A-6",
+  "chapter": "Appendix",
+  "item": "Appendix, proof of Lemma A.4 (second real matrix congruence), p. 58",
+  "page": 58,
+  "kind": "false-as-printed",
+  "summary": "In the second displayed real matrix congruence on p. 58, the factor 2^{m-1} is printed multiplying the conjugate on the LHS instead of E_{21} on the RHS.",
+  "evidence": "As printed, 2^{m-1} multiplies a matrix ≡ 0 (mod 2) on the LHS while the RHS is E_{21}, giving 128 ≡ 1 (mod 256) in the (2,1) entry at m = 8.",
+  "checked_by": ["reviewer-task-3"],
+  "settlement_wording": "Move the final factor 2^{m-1} across ≡ so that the RHS reads 2^{m-1} E_{21} (mod 2^m).",
+  "lean_names": ["Apollonian.Appendix.lemmaA4"]
+}

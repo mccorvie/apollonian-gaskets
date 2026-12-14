@@ -1,0 +1,12 @@
+{
+  "id": "A-5",
+  "chapter": "Appendix",
+  "item": "Appendix, proof of Lemma A.2, p. 55",
+  "page": 55,
+  "kind": "imprecise",
+  "summary": "The proof selects an element g_0 with ⟨π(g_0) f_0, f_0⟩ ≤ 0, which requires a real inner product (or choosing a real eigenfunction f_0), since for a complex eigenfunction ⟨π(g) f_0, f_0⟩ can be nonreal.",
+  "evidence": "For G = C_3 with the two nonidentity generators and a normalized nonreal character f_0, λ1' = -1/2 is real, while ⟨π(g) f_0, f_0⟩ for g ≠ 1 is a primitive cube root of unity (nonreal).",
+  "checked_by": ["reviewer-task-3"],
+  "settlement_wording": "Choose a real unit eigenfunction f_0 (possible because T_{G,S} is real symmetric), or take Re ⟨π(g_0) f_0, f_0⟩ ≤ 0.",
+  "lean_names": ["Apollonian.Appendix.lemmaA2"]
+}
