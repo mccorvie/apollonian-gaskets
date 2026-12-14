@@ -174,13 +174,147 @@ theorem ShiftedQuadForm.IsValid.disc_eq {frakF : ShiftedQuadForm} (h : frakF.IsV
   unfold BinaryQuadForm.disc BinaryQuadForm.det at *
   linarith
 
+section OfGammaHelpers
+private theorem sumPos_S1 (v : Fin 4 → ℤ) (hF : descartesForm v = 0)
+    (hs : 0 < v 0 + v 1 + v 2 + v 3) :
+    0 < (S1.mulVec v) 0 + (S1.mulVec v) 1 + (S1.mulVec v) 2 + (S1.mulVec v) 3 := by
+  simp only [descartesForm] at hF
+  simp only [S1, Matrix.mulVec, dotProduct, Fin.sum_univ_four,
+    Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  nlinarith [sq_nonneg (v 1 - v 2), sq_nonneg (v 2 - v 3), sq_nonneg (v 1 - v 3),
+    sq_nonneg (v 1 + v 2 + v 3)]
+
+private theorem sumPos_S2 (v : Fin 4 → ℤ) (hF : descartesForm v = 0)
+    (hs : 0 < v 0 + v 1 + v 2 + v 3) :
+    0 < (S2.mulVec v) 0 + (S2.mulVec v) 1 + (S2.mulVec v) 2 + (S2.mulVec v) 3 := by
+  simp only [descartesForm] at hF
+  simp only [S2, Matrix.mulVec, dotProduct, Fin.sum_univ_four,
+    Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  nlinarith [sq_nonneg (v 0 - v 2), sq_nonneg (v 2 - v 3), sq_nonneg (v 0 - v 3),
+    sq_nonneg (v 0 + v 2 + v 3)]
+
+private theorem sumPos_S3 (v : Fin 4 → ℤ) (hF : descartesForm v = 0)
+    (hs : 0 < v 0 + v 1 + v 2 + v 3) :
+    0 < (S3.mulVec v) 0 + (S3.mulVec v) 1 + (S3.mulVec v) 2 + (S3.mulVec v) 3 := by
+  simp only [descartesForm] at hF
+  simp only [S3, Matrix.mulVec, dotProduct, Fin.sum_univ_four,
+    Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  nlinarith [sq_nonneg (v 0 - v 1), sq_nonneg (v 1 - v 3), sq_nonneg (v 0 - v 3),
+    sq_nonneg (v 0 + v 1 + v 3)]
+
+private theorem sumPos_S4 (v : Fin 4 → ℤ) (hF : descartesForm v = 0)
+    (hs : 0 < v 0 + v 1 + v 2 + v 3) :
+    0 < (S4.mulVec v) 0 + (S4.mulVec v) 1 + (S4.mulVec v) 2 + (S4.mulVec v) 3 := by
+  simp only [descartesForm] at hF
+  simp only [S4, Matrix.mulVec, dotProduct, Fin.sum_univ_four,
+    Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  nlinarith [sq_nonneg (v 0 - v 1), sq_nonneg (v 1 - v 2), sq_nonneg (v 0 - v 2),
+    sq_nonneg (v 0 + v 1 + v 2)]
+
+private theorem sumPos_of_mem {g : Matrix.GeneralLinearGroup (Fin 4) ℤ}
+    (hg : g ∈ apollonianGroup) (v : Fin 4 → ℤ) (hF : descartesForm v = 0)
+    (hs : 0 < v 0 + v 1 + v 2 + v 3) :
+    0 < (g.val.mulVec v) 0 + (g.val.mulVec v) 1 + (g.val.mulVec v) 2 + (g.val.mulVec v) 3 := by
+  induction hg using Subgroup.closure_induction'' generalizing v with
+  | mem x hx =>
+    rcases hx with rfl | rfl | rfl | rfl
+    · exact sumPos_S1 v hF hs
+    · exact sumPos_S2 v hF hs
+    · exact sumPos_S3 v hF hs
+    · exact sumPos_S4 v hF hs
+  | inv_mem x hx =>
+    rcases hx with rfl | rfl | rfl | rfl
+    · exact sumPos_S1 v hF hs
+    · exact sumPos_S2 v hF hs
+    · exact sumPos_S3 v hF hs
+    · exact sumPos_S4 v hF hs
+  | one =>
+    simpa using hs
+  | mul x y hx hy ihx ihy =>
+    have hxy : (x * y).val.mulVec v = x.val.mulVec (y.val.mulVec v) := by
+      rw [Units.val_mul, Matrix.mulVec_mulVec]
+    rw [hxy]
+    exact ihx _ (by rw [descartesForm_mulVec_of_mem_apollonianGroup hy, hF]) (ihy v hF hs)
+
+private theorem isPrimitiveQuadruple_mulVec (g : Matrix.GeneralLinearGroup (Fin 4) ℤ)
+    {v : Fin 4 → ℤ} (hv : IsPrimitiveQuadruple v) : IsPrimitiveQuadruple (g.val.mulVec v) := by
+  intro d hd
+  apply hv d
+  intro i
+  have hv' : v = (g⁻¹).val.mulVec (g.val.mulVec v) := by
+    rw [Matrix.mulVec_mulVec, ← Units.val_mul, inv_mul_cancel, Units.val_one,
+      Matrix.one_mulVec]
+  rw [hv']
+  simp only [Matrix.mulVec, dotProduct]
+  exact Finset.dvd_sum fun j _ => Dvd.dvd.mul_left (hd j) _
+
+end OfGammaHelpers
+
 /-- Paper: §2.2, eq. (2.16), p. 9; §5.2, p. 29.
 Every Apollonian shifted form $\mathfrak{f}_\gamma$ coming from a primitive root quadruple
 `v₀` and an element `γ : Gamma` with $a_\gamma > 0$ satisfies `ShiftedQuadForm.IsValid`. -/
 theorem ShiftedQuadForm.ofGamma_isValid (v₀ : Fin 4 → ℤ) (hv₀ : IsPrimitiveRootQuadruple v₀)
     (γ : Gamma) (ha : 0 < aGamma v₀ γ) :
     (ShiftedQuadForm.ofGamma v₀ γ).IsValid := by
-  sorry
+  obtain ⟨hF₀, hprim₀, -, -, -, -, -, hs₀⟩ := hv₀
+  have hdisc := discriminant_fGamma hF₀ γ
+  have hB := two_mul_BGamma hF₀ γ
+  have hγ : γ.val ∈ apollonianGroup := (mem_Gamma_iff.mp γ.property).1
+  have hF : descartesForm (vGamma v₀ γ) = 0 := by
+    rw [vGamma, descartesForm_mulVec_of_mem_apollonianGroup hγ, hF₀]
+  have hs : 0 < vGamma v₀ γ 0 + vGamma v₀ γ 1 + vGamma v₀ γ 2 + vGamma v₀ γ 3 :=
+    sumPos_of_mem hγ v₀ hF₀ hs₀
+  have hprim : IsPrimitiveQuadruple (vGamma v₀ γ) :=
+    isPrimitiveQuadruple_mulVec γ.val hprim₀
+  have hdet : AGamma v₀ γ * CGamma v₀ γ - BGamma v₀ γ ^ 2 = aGamma v₀ γ ^ 2 := by
+    linarith
+  simp only [descartesForm] at hF
+  unfold AGamma CGamma aGamma bGamma cGamma dGamma at *
+  set a := vGamma v₀ γ 0
+  set b := vGamma v₀ γ 1
+  set c := vGamma v₀ γ 2
+  set d := vGamma v₀ γ 3
+  set B := BGamma v₀ γ
+  refine ⟨?_, ?_, ha, ?_⟩
+  · rw [BinaryQuadForm.isPrimitive_iff_dvd]
+    intro g hA hB' hC
+    replace hA : (g : ℤ) ∣ a + b := hA
+    replace hB' : (g : ℤ) ∣ B := hB'
+    replace hC : (g : ℤ) ∣ a + d := hC
+    have hg2 : (g : ℤ) ^ 2 ∣ a ^ 2 := by
+      rw [← hdet, sq (g : ℤ)]
+      exact dvd_sub (mul_dvd_mul hA hC) (sq B ▸ mul_dvd_mul hB' hB')
+    have hga : (g : ℤ) ∣ a := (Int.pow_dvd_pow_iff two_ne_zero).mp hg2
+    have hgb : (g : ℤ) ∣ b := by
+      have := dvd_sub hA hga
+      simpa using this
+    have hgd : (g : ℤ) ∣ d := by
+      have := dvd_sub hC hga
+      simpa using this
+    have hgc : (g : ℤ) ∣ c := by
+      have h1 : c = a + b + d - 2 * B := by linarith
+      rw [h1]
+      exact dvd_sub (dvd_add (dvd_add hga hgb) hgd) (Dvd.dvd.mul_left hB' 2)
+    apply hprim g
+    intro i
+    fin_cases i
+    · exact hga
+    · exact hgb
+    · exact hgc
+    · exact hgd
+  · show 0 < a + b
+    by_contra hAn
+    push Not at hAn
+    have hAC : 0 < (a + b) * (a + d) := by nlinarith [sq_nonneg B]
+    have hAn' : a + b < 0 := by
+      rcases hAn.lt_or_eq with h | h
+      · exact h
+      · rw [h, zero_mul] at hAC; exact absurd hAC (lt_irrefl 0)
+    have hCn : a + d < 0 := by
+      by_contra hC; push Not at hC; nlinarith
+    nlinarith [sq_nonneg (a - c), sq_nonneg (a + c)]
+  · show (a + b) * (a + d) - B ^ 2 = a ^ 2
+    exact hdet
 
 /-- Paper: §3.1, eq. (3.3), p. 12; §5.2, p. 28.
 The shifted binary quadratic form $\mathfrak{f}_{\gamma_1 \gamma_2}$ attached to an ordered
