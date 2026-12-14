@@ -100,7 +100,7 @@ class AgyAdapter(ProviderAdapter):
         env = dict(os.environ)
         elan = Path(env.get("ELAN_HOME") or (Path.home() / ".elan"))
         wt_root = worktree.parent
-        agy_home = Path(self.cfg.get("isolated_home") or (wt_root / ".agy-home"))
+        agy_home = Path(self.cfg.get("isolated_home") or (worktree / ".agent" / "agy-home"))
         tmp = worktree / ".agent" / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         env["ELAN_HOME"] = str(elan)
