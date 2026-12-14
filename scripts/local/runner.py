@@ -326,12 +326,13 @@ def handin_worktree(root: Path, task_id: int, keep_worktree: bool = False) -> tu
         if ms.returncode != 0:
             return finish(False, "failed", f"ModuleSystem check failed:\n{(ms.stdout + ms.stderr)[-1000:]}")
 
-        kc_args = ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "KernelCheck.lean"), "--lib", lib]
         for m in touched_mods:
-            kc_args.extend(["--module", m])
-        kc = run(kc_args, cwd=wt)
-        if kc.returncode != 0:
-            return finish(False, "failed", f"KernelCheck failed:\n{(kc.stdout + kc.stderr)[-1000:]}")
+            kc = run(
+                ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "KernelCheck.lean"), "--lib", lib, "--module", m],
+                cwd=wt,
+            )
+            if kc.returncode != 0:
+                return finish(False, "failed", f"KernelCheck failed on {m}:\n{(kc.stdout + kc.stderr)[-1000:]}")
 
         # 7. AbbrevSizes check on touched modules
         ab = run(

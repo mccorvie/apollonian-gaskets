@@ -31,6 +31,7 @@ import sys
 import time
 import tomllib
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,11 +40,57 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
 import db  # noqa: E402
+import reverse_cone  # noqa: E402
 import sync  # noqa: E402
 from providers import get_adapter, load_role_config  # noqa: E402
 from runtime.telemetry import append_event  # noqa: E402
 
 LIB = "Apollonian"
+PER_MODULE_CHECK_WORKERS = 4
+
+
+def _cone_lib_modules(batch_wt: Path, base_sha: str, lib: str) -> list[str]:
+    """Return the batch's reverse import cone restricted to non-Meta/External `lib` modules."""
+    def _in_lib(mod: str) -> bool:
+        if mod != lib and not mod.startswith(f"{lib}."):
+            return False
+        if mod == f"{lib}.Meta" or mod.startswith(f"{lib}.Meta."):
+            return False
+        if mod == f"{lib}.External" or mod.startswith(f"{lib}.External."):
+            return False
+        return True
+
+    changed = reverse_cone.git_changed_files(batch_wt, base_sha)
+    info = reverse_cone.reverse_cone(batch_wt, changed, lib=lib)
+    mods = [m for m in info.get("cone", []) if _in_lib(m)]
+    if mods:
+        return mods
+    # Fallback: all non-Meta/External library modules
+    all_files = reverse_cone.collect_project_files(batch_wt, lib=lib)
+    return [reverse_cone.rel_to_module(f) for f in all_files if _in_lib(reverse_cone.rel_to_module(f))]
+
+
+def _run_per_module_check(
+    label: str,
+    batch_wt: Path,
+    modules: list[str],
+    make_cmd,
+    max_workers: int = PER_MODULE_CHECK_WORKERS,
+) -> tuple[bool, str]:
+    """Run a Lean checker one module per process in a bounded worker pool to prevent OOM."""
+    if not modules:
+        return True, ""
+    workers = max(1, min(max_workers, len(modules)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {pool.submit(run, make_cmd(m), batch_wt): m for m in modules}
+        for fut in as_completed(futs):
+            mod = futs[fut]
+            r = fut.result()
+            if r.returncode != 0:
+                for pending in futs:
+                    pending.cancel()
+                return False, f"{label} failed on {mod}:\n{(r.stdout + r.stderr)[-1500:]}"
+    return True, ""
 
 
 def run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -295,17 +342,26 @@ def integrate_batch(
             "error": last_build_out[-2000:],
         }
 
-    # Landing invariants: lint, coercion scan, ModuleSystem, KernelCheck, Axioms, AbbrevSizes, Signatures, checks.py
+    # Landing invariants: lint, coercion scan, ModuleSystem, per-module KernelCheck & Axioms
+    # (scoped to reverse import cone to avoid single-process OOM from `importAll := true`),
+    # AbbrevSizes, whole-library Signatures (catches cross-module duplicates cheaply), checks.py.
     for label, cmd in [
         ("lint", [str(root / "scripts" / "lint.sh"), str(batch_wt)]),
         ("coercion_scan", [sys.executable, str(root / "scripts" / "coercion_scan.py"), str(batch_wt)]),
         ("module_system", ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "ModuleSystem.lean"), "--lib", lib]),
-        ("kernel_check", ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "KernelCheck.lean"), "--lib", lib]),
-        ("axioms", ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "Axioms.lean"), "--lib", lib, "--allow-sorry"]),
     ]:
         r = run(cmd, cwd=batch_wt)
         if r.returncode != 0:
             return False, {"batch_id": batch_id, "status": f"{label}_failed", "error": (r.stdout + r.stderr)[-1500:]}
+
+    cone_mods = _cone_lib_modules(batch_wt, base_sha, lib)
+    for label, make_cmd in [
+        ("kernel_check", lambda m: ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "KernelCheck.lean"), "--lib", lib, "--module", m]),
+        ("axioms", lambda m: ["lake", "env", "lean", "--run", str(root / "scripts" / "lean" / "Axioms.lean"), "--lib", lib, "--allow-sorry", m]),
+    ]:
+        ok_mod, err_mod = _run_per_module_check(label, batch_wt, cone_mods, make_cmd)
+        if not ok_mod:
+            return False, {"batch_id": batch_id, "status": f"{label}_failed", "error": err_mod}
 
     ab = run([str(batch_wt / "scripts" / "abbrev_sizes.sh"), "--min", str(abbrev_fail)], cwd=batch_wt)
     if ab.returncode == 0 and ab.stdout.strip():
