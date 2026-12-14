@@ -308,7 +308,92 @@ index $2$ over $M$; see `Apollonian.Sec4.Printed.cartanM_eq_normalizer_false`).
 Deviation: E-403. Replaces "normalizer" with "centralizer". -/
 theorem cartanM_eq_centralizer :
     cartanM = cartanK ⊓ Subgroup.centralizer (cartanA : Set SL(2, ℂ)) := by
-  sorry
+  ext g
+  rw [Subgroup.mem_inf, mem_cartanM_iff, mem_cartanK_iff, Subgroup.mem_centralizer_iff]
+  constructor
+  · rintro ⟨θ, rfl⟩
+    refine ⟨?_, ?_⟩
+    · have hstar : ∀ x : ℝ, star (eChar x) * eChar x = 1 := fun x => by
+        simp only [eChar, Complex.star_def, ← Complex.exp_conj, ← Complex.exp_add]
+        have h : starRingEnd ℂ (2 * ↑Real.pi * Complex.I * ↑x) +
+            2 * ↑Real.pi * Complex.I * ↑x = 0 := by
+          simp only [map_mul, map_ofNat, Complex.conj_ofReal, Complex.conj_I]
+          ring
+        rw [h, Complex.exp_zero]
+      rw [← Matrix.ext_iff]
+      simp only [Fin.forall_fin_two, cartanMEl, Matrix.mul_apply, Fin.sum_univ_two,
+        Matrix.conjTranspose_apply, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
+        Matrix.cons_val_one, Matrix.one_apply_eq,
+        Matrix.one_apply_ne (show (0 : Fin 2) ≠ 1 by decide),
+        Matrix.one_apply_ne (show (1 : Fin 2) ≠ 0 by decide),
+        star_zero, zero_mul, mul_zero, add_zero, zero_add, hstar, and_self]
+    · intro h hh
+      rcases mem_cartanA_iff.mp hh with ⟨t, rfl⟩
+      apply Subtype.ext
+      rw [Matrix.SpecialLinearGroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul, ← Matrix.ext_iff]
+      simp only [Fin.forall_fin_two, cartanAEl, cartanMEl, Matrix.mul_apply, Fin.sum_univ_two,
+        Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
+        mul_zero, zero_mul, add_zero, zero_add, mul_comm, and_self]
+  · rintro ⟨hgK, hgC⟩
+    let M : Matrix (Fin 2) (Fin 2) ℂ := g
+    have hcommM : (cartanAEl 1 : Matrix (Fin 2) (Fin 2) ℂ) * M =
+        M * (cartanAEl 1 : Matrix (Fin 2) (Fin 2) ℂ) := by
+      have h := congrArg (fun x : SL(2, ℂ) => (x : Matrix (Fin 2) (Fin 2) ℂ))
+        (hgC (cartanAEl 1) ⟨1, rfl⟩)
+      simpa only [Matrix.SpecialLinearGroup.coe_mul, M] using h
+    have hne : (Real.exp (1 / 2) : ℂ) ≠ (Real.exp (-(1 / 2)) : ℂ) := by
+      intro h
+      have hr : Real.exp (1 / 2) = Real.exp (-(1 / 2)) := Complex.ofReal_injective h
+      have hlt : Real.exp (-(1 / 2)) < Real.exp (1 / 2) := Real.exp_lt_exp.mpr (by norm_num)
+      linarith
+    have h01 : M 0 1 = 0 := by
+      have h := congrArg (fun A : Matrix (Fin 2) (Fin 2) ℂ => A 0 1) hcommM
+      simp only [cartanAEl, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val',
+        Matrix.cons_val_zero, Matrix.cons_val_one, zero_mul, mul_zero, add_zero, zero_add] at h
+      have hsub : ((Real.exp (1 / 2) : ℂ) - (Real.exp (-(1 / 2)) : ℂ)) * M 0 1 = 0 := by
+        linear_combination h
+      exact (mul_eq_zero.mp hsub).resolve_left (sub_ne_zero.mpr hne)
+    have h10 : M 1 0 = 0 := by
+      have h := congrArg (fun A : Matrix (Fin 2) (Fin 2) ℂ => A 1 0) hcommM
+      simp only [cartanAEl, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val',
+        Matrix.cons_val_zero, Matrix.cons_val_one, zero_mul, mul_zero, add_zero, zero_add] at h
+      have hsub : ((Real.exp (-(1 / 2)) : ℂ) - (Real.exp (1 / 2) : ℂ)) * M 1 0 = 0 := by
+        linear_combination h
+      exact (mul_eq_zero.mp hsub).resolve_left (sub_ne_zero.mpr hne.symm)
+    have hnorm : ‖M 0 0‖ = 1 := by
+      have h00 := congrArg (fun A : Matrix (Fin 2) (Fin 2) ℂ => A 0 0) hgK
+      simp only [Matrix.mul_apply, Fin.sum_univ_two, Matrix.conjTranspose_apply,
+        Matrix.one_apply_eq, M, h10, Complex.star_def, map_zero, zero_mul, add_zero] at h00
+      rw [mul_comm, Complex.mul_conj] at h00
+      have hsq : ‖M 0 0‖ ^ 2 = 1 := by
+        rw [← Complex.normSq_eq_norm_sq]
+        exact Complex.ofReal_injective (by simpa only [Complex.ofReal_one] using h00)
+      nlinarith [norm_nonneg (M 0 0)]
+    let θ : ℝ := Complex.arg (M 0 0) / (2 * Real.pi)
+    have h00 : M 0 0 = eChar θ := by
+      have hpolar := Complex.norm_mul_exp_arg_mul_I (M 0 0)
+      rw [hnorm, Complex.ofReal_one, one_mul] at hpolar
+      rw [← hpolar, eChar]
+      congr 1
+      have hpi : (Real.pi : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
+      dsimp only [θ]
+      push_cast
+      field_simp [hpi]
+    have h11 : M 1 1 = eChar (-θ) := by
+      have hdet : M 0 0 * M 1 1 - M 0 1 * M 1 0 = 1 := by
+        simpa only [Matrix.det_fin_two] using g.2
+      rw [h01, h10, mul_zero, sub_zero, h00] at hdet
+      have he : eChar θ * eChar (-θ) = 1 := by
+        simp only [eChar, ← Complex.exp_add]
+        have h : 2 * ↑Real.pi * Complex.I * ↑θ + 2 * ↑Real.pi * Complex.I * ↑(-θ) = 0 := by
+          push_cast; ring
+        rw [h, Complex.exp_zero]
+      exact mul_left_cancel₀ (Complex.exp_ne_zero _) (hdet.trans he.symm)
+    refine ⟨θ, ?_⟩
+    apply Subtype.ext
+    rw [← Matrix.ext_iff]
+    simp only [Fin.forall_fin_two, cartanMEl, Matrix.of_apply, Matrix.cons_val',
+      Matrix.cons_val_zero, Matrix.cons_val_one, h00, h01, h10, h11, M, and_self]
 
 /-- Verified membership and non-vacuity witnesses for `cartanA`, `cartanAPlus`, `cartanM`, and
 `cartanK`: identity lies in all four, nontrivial elements lie in each, `cartanAEl 1 ∉ cartanK`,
