@@ -1,0 +1,15 @@
+{
+  "id": "E-511",
+  "chapter": "Sec5a",
+  "item": "Lemma 5.4, eq. (5.23), pp. 27–28 (and §6 lower bound for W(n), p. 39)",
+  "page": "27-28, 39",
+  "kind": "false-as-printed",
+  "summary": "Lemma 5.4 (eq. 5.23, p. 27) states a lower bound >> T^delta / K + T^Theta for unqualified x, y ~ X (and p. 39 inherits + T^{Theta_1} K_0 / N in the lower bound for W(n)). Under unqualified comparability x, y ~ X, taking x = X/100, y = x - 1 on Fig. 1 makes every shifted form value <= 0.32 N < N/2, so the count is identically 0 for n = 3N/4 and K = 4 regardless of sign. Moreover, the printed + T^Theta sign contradicts #F_T << T^delta whenever Theta > delta - C/(10(1+C)) at K = T_2^{1/10} by summing over ~K disjoint windows in (N/2, N).",
+  "evidence": "On Fig. 1 (||v_0||_2 = sqrt(1922) < 44), for N = (100m)^{200}, x = X/100, y = x - 1, n = 3N/4, K = 4, we have (2x, y) = 1 and x, y ~ X, while all |A|, |B|, |C| <= 352 T, so f_gamma(2x, y) <= 352 T (3X/100)^2 = 0.3168 N < N/2 = n - N/4, forcing the count to be 0. Separately, summing the + T^Theta lower bound over floor(K/7) disjoint intervals of width N/K in (N/2, N) at K = T_2^{1/10} gives >> K T^Theta >> T^delta whenever Theta > delta - C/(10(1+C)), contradicting eq. (3.4). Restricting to the weight box X <= 2x, y <= 2X with the signed error c T^delta / K - B T^Theta is sufficient for §6 (`At5`, `lower_of_plus`).",
+  "checked_by": ["reviewer-task-30"],
+  "settlement_wording": "Assume X <= 2x, y <= 2X and state the lower bound as >= c T^delta / K - B T^Theta uniformly on this box (and correspondingly >= c T^delta / N - B T^{Theta_1} K_0 / N for W(n) on p. 39).",
+  "lean_names": [
+    "Apollonian.Sec3.At5",
+    "Apollonian.Sec3.lower_of_plus"
+  ]
+}

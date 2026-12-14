@@ -1,0 +1,15 @@
+{
+  "id": "E-302",
+  "chapter": "Sec3",
+  "item": "§3.2, Proof of Theorem 3.1 assuming Theorem 3.2, first display on p. 15",
+  "page": "14-15",
+  "kind": "false-as-printed",
+  "summary": "In Chebyshev's inequality on p. 15, squaring the lower-bound threshold N^(-eps) * T^(delta - 1) yields N^(-2*eps) * T^(2*(delta - 1)), whereas the printed denominator writes N^(-eps).",
+  "evidence": "From |E_N^U(n)| >>_eps N^(-eps) * T^(delta - 1) on the exceptional set, squaring gives |E_N^U(n)|^2 >>_eps N^(-2*eps) * T^(2*(delta - 1)), so dividing the L^2 bound (3.14) yields O_eps(N^(1 - eta + 2*eps)) rather than O_eps(N^(1 - eta + eps)).",
+  "checked_by": ["reviewer-task-8", "reviewer-task-25"],
+  "settlement_wording": "Use the singular-series lower bound with eps/2 in the preceding line so that squaring yields N^(-eps) and the Chebyshev bound becomes O_eps(N^(1 - eta + eps)); then take 0 < eps < eta (or take eps = eta/4 directly).",
+  "lean_names": [
+    "Apollonian.Sec3.transfer",
+    "Apollonian.Sec3.theorem_3_1_of_theorem_3_2"
+  ]
+}

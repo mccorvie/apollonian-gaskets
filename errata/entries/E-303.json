@@ -1,0 +1,18 @@
+{
+  "id": "E-303",
+  "chapter": "Sec3",
+  "item": "§3.3, Arc indexing and covering arcs, eqs. (3.18), (3.22)–(3.24)",
+  "page": "15-16",
+  "kind": "imprecise",
+  "summary": "The range of reduced residues r (mod q) in (3.18) and (3.22)–(3.24) is left implicit, and the Dirichlet covering arcs |beta| < 1/(qM) overlap for M > 3 rather than partitioning [0, 1].",
+  "evidence": "If r ranges over all integers coprime to q, then q = 1, theta = 0, r = m repeats the unit spike infinitely often in (3.18). For integral M > 3, the arcs around 1/(M - 1) and 1/(M - 2) overlap because 1/((M - 1)M) + 1/((M - 2)M) > 1/((M - 1)(M - 2)); the upper bound on p. 16 survives overlap by summing over the cover with multiplicity.",
+  "checked_by": ["reviewer-task-8", "reviewer-task-25"],
+  "settlement_wording": "Use one reduced residue system 0 <= r < q modulo each q (including r = 0 for q = 1). In the Parseval upper bound on p. 16, sum the beta-integrals over the covering arcs with multiplicity.",
+  "lean_names": [
+    "Apollonian.Sec3.majorWeight",
+    "Apollonian.Sec3.IQ0K0",
+    "Apollonian.Sec3.IQ0",
+    "Apollonian.Sec3.IQ",
+    "Apollonian.Sec3.parseval_ENU_le"
+  ]
+}

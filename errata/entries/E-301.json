@@ -1,0 +1,15 @@
+{
+  "id": "E-301",
+  "chapter": "Sec3",
+  "item": "§3.2, Proof of Theorem 1.2 assuming Theorem 3.1, eq. (3.11)",
+  "page": "14",
+  "kind": "gap",
+  "summary": "In the proof of Theorem 1.2 assuming Theorem 3.1, eq. (3.11) applies the exceptional-set bound for W^c to all admissible n < N, whereas Theorem 3.1 (eq. 3.10) only controls the dyadic band N/2 < n < N.",
+  "evidence": "Even if every admissible integer in the upper half (N/2, N) satisfies (3.10), that gives no bound on admissible integers in [1, N/2] at the same scale N; covering [1, N] requires summing the band bound (3.11) over O(log N) dyadic scales.",
+  "checked_by": ["reviewer-task-8", "reviewer-task-25"],
+  "settlement_wording": "Form Z and W in the admissible part of (N/2, N), taking complements there. Apply (3.11) at dyadic endpoints through the next power of two (or shifted bands ((M+1)/2, M+1)) and count any O(log N) endpoints separately.",
+  "lean_names": [
+    "Apollonian.Sec3.comparison",
+    "Apollonian.Sec3.theorem_1_2_of_claim31"
+  ]
+}
