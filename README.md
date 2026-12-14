@@ -11,6 +11,10 @@ A forensic, conditional Lean 4 (`v4.36.0`) formalization of:
 
 ---
 
+## Formal Referee
+
+This formalization was generated using the framework in [formal-referee](https://github.com/mccorvie/formal-referee), which aims to do a statement-by-statement audit of everything printed in a paper.
+
 ## Status Summary
 
 - **Headline Theorem (Theorem 1.2):** `Apollonian.bourgain_kontorovich_local_global : TargetStatement` (declared in [`Statements.lean`](Statements.lean) / [`Challenge.lean`](Challenge.lean) and proved in [`Main.lean`](Main.lean)) is **formally verified with zero `sorry`s**, conditional strictly on 6 explicitly kernel-tracked literature theorems (`public standard_result`) from §4 and §5.1.
