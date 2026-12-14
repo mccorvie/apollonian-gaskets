@@ -110,7 +110,225 @@ the literal $\langle\gamma_1, \gamma_2\rangle$ it is false (`Printed.eqA5`, erra
 theorem mem_Gamma1_iff (g : SL(2, GaussianInt)) :
     g ∈ Gamma1 ↔ (∀ i j, ((g : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im = 0) ∧
       (4 : ℤ) ∣ ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re := by
-  sorry
+  let H : Subgroup SL(2, GaussianInt) :=
+    { carrier := {x | (∀ i j, ((x : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im = 0) ∧
+        (4 : ℤ) ∣ ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re}
+      one_mem' := by
+        refine ⟨fun i j => ?_, ?_⟩
+        · fin_cases i <;> fin_cases j <;> simp [Matrix.SpecialLinearGroup.coe_one]
+        · simp [Matrix.SpecialLinearGroup.coe_one]
+      mul_mem' := fun {x y} hx hy => by
+        refine ⟨fun i j => ?_, ?_⟩
+        · simp only [Matrix.SpecialLinearGroup.coe_mul, Matrix.mul_apply, Fin.sum_univ_two,
+            Zsqrtd.im_add, Zsqrtd.im_mul, hx.1, hy.1, mul_zero, zero_mul, add_zero]
+        · obtain ⟨bx, hbx⟩ := hx.2
+          obtain ⟨by_, hby⟩ := hy.2
+          simp only [Matrix.SpecialLinearGroup.coe_mul, Matrix.mul_apply, Fin.sum_univ_two,
+            Zsqrtd.re_add, Zsqrtd.re_mul, hx.1, hy.1, mul_zero, add_zero, hbx, hby]
+          exact ⟨((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re * by_ +
+            bx * ((y : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re, by ring⟩
+      inv_mem' := fun {x} hx => by
+        refine ⟨fun i j => ?_, ?_⟩
+        · fin_cases i <;> fin_cases j <;>
+            simp [Matrix.SpecialLinearGroup.coe_inv, Matrix.adjugate_fin_two, hx.1]
+        · obtain ⟨bx, hbx⟩ := hx.2
+          simp [Matrix.SpecialLinearGroup.coe_inv, Matrix.adjugate_fin_two, hbx] }
+  have hH_neg : ∀ x ∈ H, -x ∈ H := fun x hx => by
+    refine ⟨fun i j => ?_, ?_⟩
+    · simp [Matrix.SpecialLinearGroup.coe_neg, hx.1]
+    · obtain ⟨bx, hbx⟩ := hx.2
+      simp [Matrix.SpecialLinearGroup.coe_neg, hbx]
+  have h1H : gamma1 ∈ H := ⟨fun i j => by fin_cases i <;> fin_cases j <;> decide, ⟨1, by decide⟩⟩
+  have h2H : gamma2 ∈ H := ⟨fun i j => by fin_cases i <;> fin_cases j <;> decide, ⟨0, by decide⟩⟩
+  constructor
+  · intro hg
+    have hle : Gamma1 ≤ H := by
+      rw [Gamma1, Subgroup.closure_le]
+      intro x hx
+      simp only [S1set, Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
+        Set.mem_singleton_iff] at hx
+      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact h1H
+      · exact H.inv_mem h1H
+      · exact hH_neg _ h1H
+      · exact hH_neg _ (H.inv_mem h1H)
+      · exact h2H
+      · exact H.inv_mem h2H
+      · exact hH_neg _ h2H
+      · exact hH_neg _ (H.inv_mem h2H)
+    exact hle hg
+  · rintro ⟨him, h4⟩
+    have hgamma1 : gamma1 ∈ Gamma1 := Subgroup.subset_closure (by simp [S1set])
+    have hgamma2 : gamma2 ∈ Gamma1 := Subgroup.subset_closure (by simp [S1set])
+    have hneg1 : (-1 : SL(2, GaussianInt)) ∈ Gamma1 := by
+      have hng : (-gamma1 : SL(2, GaussianInt)) ∈ Gamma1 :=
+        Subgroup.subset_closure (by simp [S1set])
+      have heq : (-gamma1) * gamma1⁻¹ = (-1 : SL(2, GaussianInt)) := by
+        apply Subtype.ext
+        simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+      rw [← heq]
+      exact Gamma1.mul_mem hng (Gamma1.inv_mem hgamma1)
+    have hg1_inv : ((gamma1⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        !![1, -4; 0, 1] := by decide
+    have hg2_inv : ((gamma2⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        !![1, 0; -1, 1] := by decide
+    have hpow1 : ∀ k : ℤ,
+        ((gamma1 ^ k : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+          !![1, ⟨4 * k, 0⟩; 0, 1] := by
+      intro k
+      refine Int.induction_on k ?_ ?_ ?_
+      · apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> decide
+      · intro n ih
+        rw [zpow_add_one, Matrix.SpecialLinearGroup.coe_mul, ih]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [gamma1, Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp; ring
+      · intro n ih
+        rw [zpow_sub_one, Matrix.SpecialLinearGroup.coe_mul, ih, hg1_inv]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp; ring
+    have hpow2 : ∀ k : ℤ,
+        ((gamma2 ^ k : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+          !![1, 0; ⟨k, 0⟩, 1] := by
+      intro k
+      refine Int.induction_on k ?_ ?_ ?_
+      · apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> decide
+      · intro n ih
+        rw [zpow_add_one, Matrix.SpecialLinearGroup.coe_mul, ih]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [gamma2, Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp
+      · intro n ih
+        rw [zpow_sub_one, Matrix.SpecialLinearGroup.coe_mul, ih, hg2_inv]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp; ring
+    have hround : ∀ x m : ℤ, m ≠ 0 → ∃ k : ℤ, 2 * (x + k * m).natAbs ≤ m.natAbs := by
+      intro x m hm
+      have hpos : (0 : ℤ) < (m.natAbs : ℤ) := Int.natCast_pos.mpr (Int.natAbs_pos.mpr hm)
+      let r : ℤ := x % (m.natAbs : ℤ)
+      let q : ℤ := x / (m.natAbs : ℤ)
+      have hdiv : x = (m.natAbs : ℤ) * q + r := by
+        dsimp only [q, r]; rw [Int.emod_def]; ring
+      have hr0 : 0 ≤ r := Int.emod_nonneg x hpos.ne'
+      have hr1 : r < (m.natAbs : ℤ) := Int.emod_lt_of_pos x hpos
+      by_cases hle : 2 * r ≤ (m.natAbs : ℤ)
+      · refine ⟨if 0 ≤ m then -q else q, ?_⟩
+        split_ifs with h0
+        · have hmk : (m.natAbs : ℤ) = m := by omega
+          have heq : x + (-q) * m = r := by rw [hdiv, hmk]; ring
+          rw [heq]; omega
+        · have hmk : (m.natAbs : ℤ) = -m := by omega
+          have heq : x + q * m = r := by rw [hdiv, hmk]; ring
+          rw [heq]; omega
+      · refine ⟨if 0 ≤ m then -(q + 1) else q + 1, ?_⟩
+        split_ifs with h0
+        · have hmk : (m.natAbs : ℤ) = m := by omega
+          have heq : x + -(q + 1) * m = r - (m.natAbs : ℤ) := by rw [hdiv, hmk]; ring
+          rw [heq]; omega
+        · have hmk : (m.natAbs : ℤ) = -m := by omega
+          have heq : x + (q + 1) * m = r - (m.natAbs : ℤ) := by rw [hdiv, hmk]; ring
+          rw [heq]; omega
+    have hind : ∀ n : ℕ, ∀ x : SL(2, GaussianInt), x ∈ H →
+        ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re.natAbs +
+          ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re.natAbs ≤ n →
+        x ∈ Gamma1 := by
+      intro n
+      induction n with
+      | zero =>
+        intro x hx hle
+        have ha0 : ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = 0 := by omega
+        have hc0 : ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re = 0 := by omega
+        have hdet : ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 *
+            (x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 -
+            (x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 *
+            (x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0) = 1 := by
+          rw [← Matrix.det_fin_two]; exact x.2
+        have hdet_re := congrArg Zsqrtd.re hdet
+        simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, hx.1, ha0, hc0] at hdet_re
+        omega
+      | succ n ih =>
+        intro x hx hle
+        obtain ⟨himx, ⟨b, hb⟩⟩ := hx
+        set a := ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re
+        set c := ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re
+        set d := ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re
+        have hdet : a * d - 4 * b * c = 1 := by
+          have hd0 : ((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 *
+              (x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 -
+              (x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 *
+              (x : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0) = 1 := by
+            rw [← Matrix.det_fin_two]; exact x.2
+          have hd_re := congrArg Zsqrtd.re hd0
+          simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, himx, hb,
+            mul_zero, add_zero] at hd_re
+          dsimp only [a, c, d]
+          linarith
+        by_cases hc : c = 0
+        · have had : a * d = 1 := by rw [hc] at hdet; linarith
+          rcases Int.eq_one_or_neg_one_of_mul_eq_one had with ha | ha
+          · have hd : d = 1 := by rw [ha, one_mul] at had; exact had
+            have hx_eq : x = gamma1 ^ b := by
+              apply Subtype.ext; rw [hpow1]
+              apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> ext <;>
+                simp [himx, a, c, d, ha, hb, hc, hd]
+            rw [hx_eq]; exact Gamma1.zpow_mem hgamma1 b
+          · have hd : d = -1 := by rw [ha] at had; linarith
+            have hx_eq : x = (-1 : SL(2, GaussianInt)) * gamma1 ^ (-b) := by
+              apply Subtype.ext
+              rw [Matrix.SpecialLinearGroup.coe_mul, Matrix.SpecialLinearGroup.coe_neg,
+                Matrix.SpecialLinearGroup.coe_one, Matrix.neg_mul, Matrix.one_mul, hpow1]
+              apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> ext <;>
+                simp [himx, a, c, d, ha, hb, hc, hd]
+            rw [hx_eq]; exact Gamma1.mul_mem hneg1 (Gamma1.zpow_mem hgamma1 (-b))
+        · by_cases hcmp : 2 * c.natAbs < a.natAbs
+          · obtain ⟨k, hk⟩ := hround a (4 * c) (by omega)
+            have h4c : (4 * c).natAbs = 4 * c.natAbs := by omega
+            have hk' : (a + k * (4 * c)).natAbs ≤ 2 * c.natAbs := by omega
+            let x' : SL(2, GaussianInt) := gamma1 ^ k * x
+            have hx'H : x' ∈ H := H.mul_mem (H.zpow_mem h1H k) ⟨himx, ⟨b, hb⟩⟩
+            have ha' : ((x' : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = a + k * (4 * c) := by
+              simp only [x', Matrix.SpecialLinearGroup.coe_mul, hpow1, Matrix.mul_apply,
+                Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
+                Matrix.cons_val_one, Zsqrtd.re_add, Zsqrtd.re_mul,
+                himx, mul_zero, add_zero, one_mul]
+              dsimp only [a, c]; ring
+            have hc' : ((x' : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re = c := by
+              simp only [x', Matrix.SpecialLinearGroup.coe_mul, hpow1, Matrix.mul_apply,
+                Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
+                Matrix.cons_val_one, zero_mul, zero_add, one_mul]
+              rfl
+            have hx'_mem : x' ∈ Gamma1 := ih x' hx'H (by rw [ha', hc']; omega)
+            have hxeq : x = (gamma1 ^ k)⁻¹ * x' := by simp [x']
+            rw [hxeq]
+            exact Gamma1.mul_mem (Gamma1.inv_mem (Gamma1.zpow_mem hgamma1 k)) hx'_mem
+          · have ha_odd : a % 2 ≠ 0 := by
+              intro h2
+              obtain ⟨t, ht⟩ := Int.dvd_of_emod_eq_zero h2
+              have hdiv2 : a * d - 4 * b * c = 2 * (t * d - 2 * b * c) := by rw [ht]; ring
+              omega
+            have ha_ne : a ≠ 0 := by omega
+            have ha_lt : a.natAbs < 2 * c.natAbs := by omega
+            obtain ⟨k, hk⟩ := hround c a ha_ne
+            let x' : SL(2, GaussianInt) := gamma2 ^ k * x
+            have hx'H : x' ∈ H := H.mul_mem (H.zpow_mem h2H k) ⟨himx, ⟨b, hb⟩⟩
+            have ha' : ((x' : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re = a := by
+              simp only [x', Matrix.SpecialLinearGroup.coe_mul, hpow2, Matrix.mul_apply,
+                Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
+                Matrix.cons_val_one, zero_mul, add_zero, one_mul]
+              rfl
+            have hc' : ((x' : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re = c + k * a := by
+              simp only [x', Matrix.SpecialLinearGroup.coe_mul, hpow2, Matrix.mul_apply,
+                Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,
+                Matrix.cons_val_one, Zsqrtd.re_add, Zsqrtd.re_mul,
+                himx, mul_zero, add_zero, one_mul]
+              dsimp only [a, c]; ring
+            have hx'_mem : x' ∈ Gamma1 := ih x' hx'H (by rw [ha', hc']; omega)
+            have hxeq : x = (gamma2 ^ k)⁻¹ * x' := by simp [x']
+            rw [hxeq]
+            exact Gamma1.mul_mem (Gamma1.inv_mem (Gamma1.zpow_mem hgamma2 k)) hx'_mem
+    exact hind _ g ⟨him, h4⟩ le_rfl
 
 /-! ### 2. Congruence subgroups of `Γ₁`, `Γ₂` and their images in `Γ̄/Γ̄(q)` -/
 
@@ -150,11 +368,45 @@ noncomputable def Gamma2Quot (q : ℕ) : Subgroup (GammaBar ⧸ GammaBarCong q) 
 /-- The image of $\Gamma_1$ in $\bar\Gamma/\bar\Gamma(q)$ is isomorphic to $\Gamma_1/\Gamma_1(q)$
 (since $\Gamma_1(q) = \Gamma_1 \cap \bar\Gamma(q)$). -/
 theorem Gamma1Quot_equiv (q : ℕ) : Nonempty (Gamma1Quot q ≃* Gamma1 ⧸ Gamma1Cong q) := by
-  sorry
+  let φ : Gamma1 →* GammaBar ⧸ GammaBarCong q :=
+    (QuotientGroup.mk' (GammaBarCong q)).comp (Subgroup.inclusion Gamma1_le_GammaBar)
+  have hker : φ.ker = Gamma1Cong q := by
+    ext ⟨g, hg⟩
+    change QuotientGroup.mk' (GammaBarCong q) ⟨g, Gamma1_le_GammaBar hg⟩ = 1 ↔
+      reduceMod q g = 1
+    rw [← MonoidHom.mem_ker, QuotientGroup.ker_mk', mem_GammaBarCong_iff]
+  have hrange : φ.range = Gamma1Quot q := by
+    ext x
+    simp only [φ, MonoidHom.mem_range, MonoidHom.comp_apply, Gamma1Quot, mem_quotImage_iff]
+    constructor
+    · rintro ⟨⟨g, hg⟩, rfl⟩
+      exact ⟨⟨g, Gamma1_le_GammaBar hg⟩, hg, rfl⟩
+    · rintro ⟨⟨g, _⟩, hg, rfl⟩
+      exact ⟨⟨g, hg⟩, rfl⟩
+  exact ⟨((MulEquiv.subgroupCongr hrange.symm).trans
+    (QuotientGroup.quotientKerEquivRange φ).symm).trans
+    (QuotientGroup.quotientMulEquivOfEq hker)⟩
 
 /-- The image of $\Gamma_2$ in $\bar\Gamma/\bar\Gamma(q)$ is isomorphic to $\Gamma_2/\Gamma_2(q)$. -/
 theorem Gamma2Quot_equiv (q : ℕ) : Nonempty (Gamma2Quot q ≃* Gamma2 ⧸ Gamma2Cong q) := by
-  sorry
+  let φ : Gamma2 →* GammaBar ⧸ GammaBarCong q :=
+    (QuotientGroup.mk' (GammaBarCong q)).comp (Subgroup.inclusion Gamma2_le_GammaBar)
+  have hker : φ.ker = Gamma2Cong q := by
+    ext ⟨g, hg⟩
+    change QuotientGroup.mk' (GammaBarCong q) ⟨g, Gamma2_le_GammaBar hg⟩ = 1 ↔
+      reduceMod q g = 1
+    rw [← MonoidHom.mem_ker, QuotientGroup.ker_mk', mem_GammaBarCong_iff]
+  have hrange : φ.range = Gamma2Quot q := by
+    ext x
+    simp only [φ, MonoidHom.mem_range, MonoidHom.comp_apply, Gamma2Quot, mem_quotImage_iff]
+    constructor
+    · rintro ⟨⟨g, hg⟩, rfl⟩
+      exact ⟨⟨g, Gamma2_le_GammaBar hg⟩, hg, rfl⟩
+    · rintro ⟨⟨g, _⟩, hg, rfl⟩
+      exact ⟨⟨g, hg⟩, rfl⟩
+  exact ⟨((MulEquiv.subgroupCongr hrange.symm).trans
+    (QuotientGroup.quotientKerEquivRange φ).symm).trans
+    (QuotientGroup.quotientMulEquivOfEq hker)⟩
 
 /-- Paper: Appendix, p. 54. The generating set $\{\pm\gamma_1^{\pm1}, \pm\gamma_2^{\pm1}\}$ reduced
 into $\Gamma_1/\Gamma_1(q) \le \bar\Gamma/\bar\Gamma(q)$ (as a set). -/
@@ -186,7 +438,167 @@ intersections of the full reduced generating set `SbarQuot q` with `Gamma1Quot q
 theorem intersection_sets (q : ℕ) :
     S1Quot q = finsetInter (SbarQuot q) (Gamma1Quot q) ∧
     S2Quot q = finsetInter (SbarQuot q) (Gamma2Quot q) := by
-  sorry
+  have hdiv : ∀ z w : GaussianInt,
+      Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) z =
+        Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) w →
+      (q : ℤ) ∣ (z.re - w.re) ∧ (q : ℤ) ∣ (z.im - w.im) := by
+    intro z w h
+    rw [Ideal.Quotient.eq, Ideal.mem_span_singleton] at h
+    obtain ⟨u, hu⟩ := h
+    refine ⟨⟨u.re, ?_⟩, ⟨u.im, ?_⟩⟩
+    · have := congrArg Zsqrtd.re hu
+      simpa [Zsqrtd.re_sub, Zsqrtd.re_mul] using this
+    · have := congrArg Zsqrtd.im hu
+      simpa [Zsqrtd.im_sub, Zsqrtd.im_mul] using this
+  have hmk_eq : ∀ g h : GammaBar,
+      QuotientGroup.mk' (GammaBarCong q) g = QuotientGroup.mk' (GammaBarCong q) h ↔
+        reduceMod q g.1 = reduceMod q h.1 := by
+    intro g h
+    rw [← inv_mul_eq_one, ← map_inv, ← map_mul, ← MonoidHom.mem_ker, QuotientGroup.ker_mk',
+      mem_GammaBarCong_iff, Subgroup.coe_mul, Subgroup.coe_inv, map_mul, map_inv, inv_mul_eq_one]
+  have hred_neg : ∀ x : SL(2, GaussianInt), reduceMod q (-x) = -reduceMod q x := by
+    intro x
+    apply Subtype.ext
+    ext i j
+    simp [reduceMod_apply, Matrix.SpecialLinearGroup.coe_neg]
+  have hred2 : (q : ℤ) ∣ 2 → reduceMod q gamma3 = reduceMod q gamma2 := by
+    rintro ⟨k, hk⟩
+    apply Subtype.ext
+    ext i j
+    rw [reduceMod_apply, reduceMod_apply, Ideal.Quotient.eq, Ideal.mem_span_singleton]
+    fin_cases i <;> fin_cases j
+    · refine ⟨⟨0, k⟩, ?_⟩; ext <;> simp [gamma3, gamma2]; linarith
+    · refine ⟨⟨2 * k, 0⟩, ?_⟩; ext <;> simp [gamma3, gamma2]; linarith
+    · refine ⟨0, ?_⟩; ext <;> simp [gamma3, gamma2]
+    · refine ⟨⟨0, -k⟩, ?_⟩; ext <;> simp [gamma3, gamma2]; linarith
+  have hred_im : ∀ x y : SL(2, GaussianInt), reduceMod q x = reduceMod q y →
+      (q : ℤ) ∣ (((x : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im -
+        ((y : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im) := by
+    intro x y hxy
+    have h00 := congrFun (congrFun (congrArg Subtype.val hxy) 0) 0
+    rw [reduceMod_apply, reduceMod_apply] at h00
+    exact (hdiv _ _ h00).2
+  have hS1_sub : S1set ⊆ Sbar := fun s hs => by
+    simp only [S1set, Sbar, Finset.mem_insert, Finset.mem_singleton] at hs ⊢
+    rcases hs with h | h | h | h | h | h | h | h <;> simp [h]
+  have hS2_sub : S2set ⊆ Sbar := fun s hs => by
+    simp only [S2set, Sbar, Finset.mem_insert, Finset.mem_singleton] at hs ⊢
+    rcases hs with h | h | h | h | h | h | h | h <;> simp [h]
+  constructor
+  · ext x
+    simp only [S1Quot, SbarQuot_def, mem_finsetInter, mem_quotFinset]
+    constructor
+    · rintro ⟨t, ht, htx⟩
+      exact ⟨t, hS1_sub ht, htx⟩
+    · rintro ⟨t, ht, htx⟩
+      obtain ⟨g, hg, hgx⟩ := (mem_quotImage_iff Gamma1 q x.1).1 x.2
+      have htg : reduceMod q t.1 = reduceMod q g.1 := (hmk_eq t g).1 (htx.trans hgx.symm)
+      have hg_im : ((g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im = 0 :=
+        ((mem_Gamma1_iff g.1).1 hg).1 0 0
+      have htim : (q : ℤ) ∣ ((t.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im := by
+        simpa [hg_im] using hred_im t.1 g.1 htg
+      simp only [Sbar, Finset.mem_insert, Finset.mem_singleton] at ht
+      have hmem_Sbar : ∀ s ∈ S1set, s ∈ GammaBar := fun s hs =>
+        Gamma1_le_GammaBar (Subgroup.subset_closure hs)
+      rcases ht with h | h | h | h | h | h | h | h | h | h | h | h
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · exact ⟨t, by simp [S1set, h], htx⟩
+      · have hq2 : (q : ℤ) ∣ 2 := by rw [h] at htim; exact htim
+        refine ⟨⟨gamma2, hmem_Sbar _ (by simp [S1set])⟩, by simp [S1set], ?_⟩
+        rw [← htx, hmk_eq, h, hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h] at htim
+          have : ((gamma3⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 =
+            ⟨1, -2⟩ := by decide
+          rw [this] at htim
+          exact dvd_neg.mp htim
+        refine ⟨⟨gamma2⁻¹, hmem_Sbar _ (by simp [S1set])⟩, by simp [S1set], ?_⟩
+        rw [← htx, hmk_eq, h, map_inv, map_inv, hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h] at htim
+          have : ((-gamma3 : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 =
+            ⟨-1, -2⟩ := by decide
+          rw [this] at htim
+          exact dvd_neg.mp htim
+        refine ⟨⟨-gamma2, hmem_Sbar _ (by simp [S1set])⟩, by simp [S1set], ?_⟩
+        rw [← htx, hmk_eq, h, hred_neg, hred_neg, hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h] at htim
+          have : ((-gamma3⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 =
+            ⟨-1, 2⟩ := by decide
+          rw [this] at htim
+          exact htim
+        refine ⟨⟨-gamma2⁻¹, hmem_Sbar _ (by simp [S1set])⟩, by simp [S1set], ?_⟩
+        rw [← htx, hmk_eq, h, hred_neg, hred_neg, map_inv, map_inv, hred2 hq2]
+  · ext x
+    simp only [S2Quot, SbarQuot_def, mem_finsetInter, mem_quotFinset]
+    constructor
+    · rintro ⟨t, ht, htx⟩
+      exact ⟨t, hS2_sub ht, htx⟩
+    · rintro ⟨t, ht, htx⟩
+      obtain ⟨h, hh, hhx⟩ := (mem_quotImage_iff Gamma2 q x.1).1 x.2
+      have hth : reduceMod q t.1 = reduceMod q h.1 := (hmk_eq t h).1 (htx.trans hhx.symm)
+      rw [Gamma2_eq_conj_Gamma1] at hh
+      obtain ⟨g, hg, hgh⟩ := hh
+      have hg_im : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im = 0 :=
+        ((mem_Gamma1_iff g).1 hg).1 0 0
+      have hconj : reduceMod q (matT⁻¹ * t.1 * matT) = reduceMod q g := by
+        have h1 : matT * g * matT⁻¹ = h.1 := hgh
+        rw [map_mul, map_mul, hth, ← h1, map_mul, map_mul, map_inv]
+        group
+      have htim : (q : ℤ) ∣ (((matT⁻¹ * t.1 * matT : SL(2, GaussianInt)) :
+          Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im := by
+        simpa [hg_im] using hred_im (matT⁻¹ * t.1 * matT) g hconj
+      simp only [Sbar, Finset.mem_insert, Finset.mem_singleton] at ht
+      have hmem_Sbar : ∀ s ∈ S2set, s ∈ GammaBar := fun s hs =>
+        Gamma2_le_GammaBar (Subgroup.subset_closure hs)
+      rcases ht with h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h'
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h'] at htim
+          have : ((matT⁻¹ * gamma2 * matT : SL(2, GaussianInt)) :
+              Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 = ⟨1, -2⟩ := by decide
+          rw [this] at htim
+          exact dvd_neg.mp htim
+        refine ⟨⟨gamma3, hmem_Sbar _ (by simp [S2set])⟩, by simp [S2set], ?_⟩
+        rw [← htx, hmk_eq, h', hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h'] at htim
+          have : ((matT⁻¹ * gamma2⁻¹ * matT : SL(2, GaussianInt)) :
+              Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 = ⟨1, 2⟩ := by decide
+          rw [this] at htim
+          exact htim
+        refine ⟨⟨gamma3⁻¹, hmem_Sbar _ (by simp [S2set])⟩, by simp [S2set], ?_⟩
+        rw [← htx, hmk_eq, h', map_inv, map_inv, hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h'] at htim
+          have : ((matT⁻¹ * (-gamma2) * matT : SL(2, GaussianInt)) :
+              Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 = ⟨-1, 2⟩ := by decide
+          rw [this] at htim
+          exact htim
+        refine ⟨⟨-gamma3, hmem_Sbar _ (by simp [S2set])⟩, by simp [S2set], ?_⟩
+        rw [← htx, hmk_eq, h', hred_neg, hred_neg, hred2 hq2]
+      · have hq2 : (q : ℤ) ∣ 2 := by
+          rw [h'] at htim
+          have : ((matT⁻¹ * (-gamma2⁻¹) * matT : SL(2, GaussianInt)) :
+              Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 = ⟨-1, -2⟩ := by decide
+          rw [this] at htim
+          exact dvd_neg.mp htim
+        refine ⟨⟨-gamma3⁻¹, hmem_Sbar _ (by simp [S2set])⟩, by simp [S2set], ?_⟩
+        rw [← htx, hmk_eq, h', hred_neg, hred_neg, map_inv, map_inv, hred2 hq2]
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
+      · exact ⟨t, by simp [S2set, h'], htx⟩
 
 /-! ### 3. Combinatorial spectral gap for `Γ₁` and `Γ₂` (cited) -/
 
@@ -207,7 +619,157 @@ Deviation: A-1, A-3. Follows directly from `selbergBrooks_Gamma1` via conjugatio
 (`Gamma2_eq_conj_Gamma1`, which preserves reduction modulo `q` and maps `S1set` onto `S2set`). -/
 theorem selbergBrooks_Gamma2 :
     ∃ c : ℝ, 0 < c ∧ ∀ (q : ℕ) [NeZero q], lambda1 (Gamma2Quot q) (S2Quot q) < 1 - c := by
-  sorry
+  have htransport : ∀ {G H : Type} [Group G] [Group H] [Finite G] [Finite H]
+      (e : G ≃* H) (S : Finset G) (T : Finset H),
+      T = S.map e.toEquiv.toEmbedding → lambda1 H T = lambda1 G S := by
+    intro G H _ _ _ _ e S T hT
+    let _ : Fintype G := Fintype.ofFinite G
+    let _ : Fintype H := Fintype.ofFinite H
+    have hinner : ∀ f₁ f₂ : G → ℂ,
+        l2Inner (fun y => f₁ (e.symm y)) (fun y => f₂ (e.symm y)) = l2Inner f₁ f₂ := by
+      intro f₁ f₂
+      rw [l2Inner_eq_sum, l2Inner_eq_sum]
+      exact Fintype.sum_equiv e.symm.toEquiv _ _ (fun _ => rfl)
+    have hmarkov : ∀ f : G → ℂ,
+        markovOp T (fun y => f (e.symm y)) = fun y => markovOp S f (e.symm y) := by
+      intro f
+      funext y
+      rw [markovOp_apply, markovOp_apply, hT, Finset.card_map, Finset.sum_map]
+      congr 1
+      refine Finset.sum_congr rfl fun s _ => ?_
+      change f (e.symm (e s * y)) = f (s * e.symm y)
+      rw [map_mul, e.symm_apply_apply]
+    simp only [lambda1]
+    congr 1
+    ext r
+    constructor
+    · rintro ⟨f', hf1, hf0, rfl⟩
+      have hcomp : (fun y => f' (e (e.symm y))) = f' := by funext y; simp
+      have hone : (fun y => (1 : G → ℂ) (e.symm y)) = (1 : H → ℂ) := rfl
+      refine ⟨fun x => f' (e x), ?_, ?_, ?_⟩
+      · have h1 := hinner (fun x => f' (e x)) (fun x => f' (e x))
+        rw [hcomp] at h1
+        exact h1.symm.trans hf1
+      · have h0 := hinner (fun x => f' (e x)) 1
+        rw [hcomp, hone] at h0
+        exact h0.symm.trans hf0
+      · have hm := hmarkov (fun x => f' (e x))
+        rw [hcomp] at hm
+        have hi := hinner (markovOp S (fun x => f' (e x))) (fun x => f' (e x))
+        rw [← hm, hcomp] at hi
+        exact congrArg Complex.re hi
+    · rintro ⟨f, hf1, hf0, rfl⟩
+      refine ⟨fun y => f (e.symm y), ?_, ?_, ?_⟩
+      · rw [hinner]; exact hf1
+      · have : (1 : H → ℂ) = fun y => (1 : G → ℂ) (e.symm y) := rfl
+        rw [this, hinner]; exact hf0
+      · rw [hmarkov, hinner]
+  obtain ⟨c, hc, h1⟩ := selbergBrooks_Gamma1
+  refine ⟨c, hc, fun q _ => ?_⟩
+  let φ₁ : Gamma1 →* GammaBar ⧸ GammaBarCong q :=
+    (QuotientGroup.mk' (GammaBarCong q)).comp (Subgroup.inclusion Gamma1_le_GammaBar)
+  let φ₂ : Gamma2 →* GammaBar ⧸ GammaBarCong q :=
+    (QuotientGroup.mk' (GammaBarCong q)).comp (Subgroup.inclusion Gamma2_le_GammaBar)
+  let conj12 : Gamma1 ≃* Gamma2 :=
+    ((MulAut.conj matT).subgroupMap Gamma1).trans
+      (MulEquiv.subgroupCongr Gamma2_eq_conj_Gamma1.symm)
+  let ψ : Gamma1 →* GammaBar ⧸ GammaBarCong q := φ₂.comp conj12.toMonoidHom
+  have hrange₁ : φ₁.range = Gamma1Quot q := by
+    ext x
+    simp only [φ₁, MonoidHom.mem_range, MonoidHom.comp_apply, Gamma1Quot, mem_quotImage_iff]
+    constructor
+    · rintro ⟨⟨g, hg⟩, rfl⟩; exact ⟨⟨g, Gamma1_le_GammaBar hg⟩, hg, rfl⟩
+    · rintro ⟨⟨g, _⟩, hg, rfl⟩; exact ⟨⟨g, hg⟩, rfl⟩
+  have hrange₂ : ψ.range = Gamma2Quot q := by
+    ext x
+    simp only [ψ, φ₂, MonoidHom.mem_range, MonoidHom.comp_apply, MulEquiv.coe_toMonoidHom,
+      Gamma2Quot, mem_quotImage_iff]
+    constructor
+    · rintro ⟨g, rfl⟩; exact ⟨⟨(conj12 g).1, Gamma2_le_GammaBar (conj12 g).2⟩, (conj12 g).2, rfl⟩
+    · rintro ⟨⟨g, _⟩, hg, rfl⟩
+      refine ⟨conj12.symm ⟨g, hg⟩, ?_⟩
+      simp only [conj12.apply_symm_apply]
+      rfl
+  have hker : φ₁.ker = ψ.ker := by
+    ext ⟨g, hg⟩
+    change QuotientGroup.mk' (GammaBarCong q) ⟨g, Gamma1_le_GammaBar hg⟩ = 1 ↔
+      QuotientGroup.mk' (GammaBarCong q)
+        ⟨(conj12 ⟨g, hg⟩).1, Gamma2_le_GammaBar (conj12 ⟨g, hg⟩).2⟩ = 1
+    rw [← MonoidHom.mem_ker, ← MonoidHom.mem_ker, QuotientGroup.ker_mk',
+      mem_GammaBarCong_iff, mem_GammaBarCong_iff]
+    have hcval : (conj12 ⟨g, hg⟩).1 = matT * g * matT⁻¹ := rfl
+    rw [hcval, map_mul, map_mul, map_inv]
+    constructor
+    · intro h; rw [h, mul_one, mul_inv_cancel]
+    · intro h
+      have h' := congrArg (fun u => (reduceMod q matT)⁻¹ * u * reduceMod q matT) h
+      simpa [mul_assoc] using h'
+  let eA : Gamma1 ⧸ φ₁.ker ≃* Gamma1Quot q :=
+    (QuotientGroup.quotientKerEquivRange φ₁).trans (MulEquiv.subgroupCongr hrange₁)
+  let eB : Gamma1 ⧸ ψ.ker ≃* Gamma2Quot q :=
+    (QuotientGroup.quotientKerEquivRange ψ).trans (MulEquiv.subgroupCongr hrange₂)
+  let e : Gamma1Quot q ≃* Gamma2Quot q :=
+    eA.symm.trans ((QuotientGroup.quotientMulEquivOfEq hker).trans eB)
+  have he_apply : ∀ (g : Gamma1) (hg1 : φ₁ g ∈ Gamma1Quot q),
+      (e ⟨φ₁ g, hg1⟩).1 = ψ g := by
+    intro g hg1
+    have hA : eA (QuotientGroup.mk g) = ⟨φ₁ g, hg1⟩ := Subtype.ext rfl
+    rw [← hA]
+    change (eB (QuotientGroup.quotientMulEquivOfEq hker (eA.symm (eA (QuotientGroup.mk g))))).1 = _
+    rw [eA.symm_apply_apply]
+    rfl
+  have hS2_eq : S2Quot q = (S1Quot q).map e.toEquiv.toEmbedding := by
+    ext y
+    simp only [Finset.mem_map, Function.Embedding.coeFn_mk]
+    constructor
+    · intro hy
+      rw [S2Quot, mem_finsetInter, mem_quotFinset] at hy
+      obtain ⟨t, ht, hty⟩ := hy
+      have ht2 : ∃ s ∈ S1set, matT * s * matT⁻¹ = t.1 := by
+        simp only [S2set, Finset.mem_insert, Finset.mem_singleton] at ht
+        rcases ht with h | h | h | h | h | h | h | h
+        · exact ⟨gamma1, by simp [S1set], h ▸ conjT_gamma1⟩
+        · exact ⟨gamma1⁻¹, by simp [S1set], by rw [h, ← conjT_gamma1, ← map_inv]; rfl⟩
+        · exact ⟨-gamma1, by simp [S1set], by rw [h, ← conjT_gamma1, ← conjT_neg]; rfl⟩
+        · exact ⟨-gamma1⁻¹, by simp [S1set], by
+            rw [h, ← conjT_gamma1, ← map_inv, ← conjT_neg]; rfl⟩
+        · exact ⟨gamma2, by simp [S1set], h ▸ conjT_gamma2⟩
+        · exact ⟨gamma2⁻¹, by simp [S1set], by rw [h, ← conjT_gamma2, ← map_inv]; rfl⟩
+        · exact ⟨-gamma2, by simp [S1set], by rw [h, ← conjT_gamma2, ← conjT_neg]; rfl⟩
+        · exact ⟨-gamma2⁻¹, by simp [S1set], by
+            rw [h, ← conjT_gamma2, ← map_inv, ← conjT_neg]; rfl⟩
+      obtain ⟨s, hs, hst⟩ := ht2
+      let g : Gamma1 := ⟨s, Subgroup.subset_closure hs⟩
+      have hg1 : φ₁ g ∈ Gamma1Quot q := hrange₁ ▸ ⟨g, rfl⟩
+      refine ⟨⟨φ₁ g, hg1⟩, ?_, ?_⟩
+      · rw [S1Quot, mem_finsetInter, mem_quotFinset]
+        exact ⟨⟨s, Gamma1_le_GammaBar g.2⟩, hs, rfl⟩
+      · apply Subtype.ext
+        change (e ⟨φ₁ g, hg1⟩).1 = y.1
+        rw [he_apply g hg1]
+        change QuotientGroup.mk' (GammaBarCong q)
+          ⟨matT * s * matT⁻¹, Gamma2_le_GammaBar (conj12 g).2⟩ = y.1
+        rw [← hty]
+        congr 1
+        exact Subtype.ext hst
+    · rintro ⟨x, hx, rfl⟩
+      rw [S1Quot, mem_finsetInter, mem_quotFinset] at hx
+      obtain ⟨t, ht, htx⟩ := hx
+      let g : Gamma1 := ⟨t.1, Subgroup.subset_closure ht⟩
+      have hg1 : φ₁ g ∈ Gamma1Quot q := htx.symm ▸ x.2
+      have hx_eq : x = ⟨φ₁ g, hg1⟩ := Subtype.ext htx.symm
+      rw [S2Quot, mem_finsetInter, mem_quotFinset]
+      change ∃ u : GammaBar, u.1 ∈ S2set ∧ QuotientGroup.mk' (GammaBarCong q) u = (e x).1
+      rw [hx_eq, he_apply g hg1]
+      refine ⟨⟨(conj12 g).1, Gamma2_le_GammaBar (conj12 g).2⟩, ?_, rfl⟩
+      have hcval : (conj12 g).1 = (MulAut.conj matT).toMonoidHom t.1 := rfl
+      rw [hcval]
+      simp only [S1set, Finset.mem_insert, Finset.mem_singleton] at ht
+      rcases ht with h | h | h | h | h | h | h | h <;>
+        simp only [h, map_inv, conjT_neg, conjT_gamma1, conjT_gamma2] <;>
+        simp [S2set]
+  rw [htransport e (S1Quot q) (S2Quot q) hS2_eq]
+  exact h1 q
 
 /-! ### 4. Product sets `A_k(q)`, Lemmas A.3–A.4, and Theorem A.1 -/
 
@@ -242,6 +804,110 @@ theorem one_mem_Ak (k q : ℕ) : (1 : GammaBar ⧸ GammaBarCong q) ∈ Ak k q :=
   refine ⟨fun _ => 1, fun _ => 1, fun _ => Subgroup.one_mem _, fun _ => Subgroup.one_mem _, ?_⟩
   simp
 
+section LevelFourHelpers
+
+private def mod4Entry (z : GaussianInt) : Fin 4 × Fin 4 :=
+  (⟨(z.re % 4).toNat, by omega⟩, ⟨(z.im % 4).toNat, by omega⟩)
+
+private def mod4Mat (g : SL(2, GaussianInt)) :
+    (Fin 4 × Fin 4) × (Fin 4 × Fin 4) × (Fin 4 × Fin 4) × (Fin 4 × Fin 4) :=
+  let M := (g : Matrix (Fin 2) (Fin 2) GaussianInt)
+  (mod4Entry (M 0 0), mod4Entry (M 0 1), mod4Entry (M 1 0), mod4Entry (M 1 1))
+
+private theorem mod4Entry_eq_iff (z w : GaussianInt) :
+    mod4Entry z = mod4Entry w ↔
+      Ideal.Quotient.mk (Ideal.span {((4 : ℕ) : GaussianInt)}) z =
+        Ideal.Quotient.mk (Ideal.span {((4 : ℕ) : GaussianInt)}) w := by
+  rw [Ideal.Quotient.eq, Ideal.mem_span_singleton]
+  constructor
+  · intro h
+    have hre : (z.re % 4).toNat = (w.re % 4).toNat :=
+      congrArg Fin.val (congrArg Prod.fst h)
+    have him : (z.im % 4).toNat = (w.im % 4).toNat :=
+      congrArg Fin.val (congrArg Prod.snd h)
+    refine ⟨⟨(z.re - w.re) / 4, (z.im - w.im) / 4⟩, ?_⟩
+    ext
+    · simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast]
+      omega
+    · simp only [Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast]
+      omega
+  · rintro ⟨u, hu⟩
+    have hre := congrArg Zsqrtd.re hu
+    have him := congrArg Zsqrtd.im hu
+    simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+      Zsqrtd.im_sub, Zsqrtd.im_mul] at hre him
+    exact Prod.ext (Fin.ext (by dsimp only [mod4Entry]; omega))
+      (Fin.ext (by dsimp only [mod4Entry]; omega))
+
+private theorem mod4Mat_eq_iff (g h : SL(2, GaussianInt)) :
+    mod4Mat g = mod4Mat h ↔ reduceMod 4 g = reduceMod 4 h := by
+  constructor
+  · intro hEq
+    apply Subtype.ext
+    apply Matrix.ext
+    intro i j
+    rw [reduceMod_apply, reduceMod_apply, ← mod4Entry_eq_iff]
+    fin_cases i <;> fin_cases j
+    · exact congrArg Prod.fst hEq
+    · exact congrArg (fun t => t.2.1) hEq
+    · exact congrArg (fun t => t.2.2.1) hEq
+    · exact congrArg (fun t => t.2.2.2) hEq
+  · intro hEq
+    have hij : ∀ i j, mod4Entry ((g : Matrix (Fin 2) (Fin 2) GaussianInt) i j) =
+        mod4Entry ((h : Matrix (Fin 2) (Fin 2) GaussianInt) i j) := fun i j => by
+      rw [mod4Entry_eq_iff]
+      have h' := congrFun (congrFun (congrArg Subtype.val hEq) i) j
+      simpa only [reduceMod_apply] using h'
+    exact Prod.ext (hij 0 0) (Prod.ext (hij 0 1) (Prod.ext (hij 1 0) (hij 1 1)))
+
+private theorem mk_eq_mk_iff_reduceMod (q : ℕ) (g h : GammaBar) :
+    QuotientGroup.mk' (GammaBarCong q) g = QuotientGroup.mk' (GammaBarCong q) h ↔
+      reduceMod q g.1 = reduceMod q h.1 := by
+  rw [← inv_mul_eq_one, ← map_inv, ← map_mul, ← MonoidHom.mem_ker, QuotientGroup.ker_mk',
+    mem_GammaBarCong_iff, Subgroup.coe_mul, Subgroup.coe_inv, map_mul, map_inv, inv_mul_eq_one]
+
+private noncomputable def mod4Quot :
+    GammaBar ⧸ GammaBarCong 4 →
+      (Fin 4 × Fin 4) × (Fin 4 × Fin 4) × (Fin 4 × Fin 4) × (Fin 4 × Fin 4) :=
+  Quotient.lift (fun g : GammaBar => mod4Mat g.1) fun g h hab => by
+    have hmk : QuotientGroup.mk' (GammaBarCong 4) g = QuotientGroup.mk' (GammaBarCong 4) h :=
+      Quotient.sound hab
+    exact (mod4Mat_eq_iff g.1 h.1).2 ((mk_eq_mk_iff_reduceMod 4 g h).1 hmk)
+
+private theorem mod4Quot_injective : Function.Injective mod4Quot := by
+  intro x y hxy
+  refine Quotient.inductionOn₂ x y (fun g h hgh => ?_) hxy
+  exact (mk_eq_mk_iff_reduceMod 4 g h).2 ((mod4Mat_eq_iff g.1 h.1).1 hgh)
+
+private theorem card_quotFinset_four (S : Finset SL(2, GaussianInt))
+    (hS : ∀ s ∈ S, s ∈ GammaBar) :
+    (quotFinset 4 S).card = (S.image mod4Mat).card := by
+  classical
+  rw [← Finset.card_image_of_injective (quotFinset 4 S) mod4Quot_injective]
+  congr 1
+  ext t
+  simp only [Finset.mem_image, mem_quotFinset]
+  constructor
+  · rintro ⟨_, ⟨g, hg, rfl⟩, rfl⟩
+    exact ⟨g.1, hg, rfl⟩
+  · rintro ⟨s, hs, rfl⟩
+    exact ⟨QuotientGroup.mk' (GammaBarCong 4) ⟨s, hS s hs⟩,
+      ⟨⟨s, hS s hs⟩, hs, rfl⟩, rfl⟩
+
+private theorem card_finsetInter_of_subset {G : Type*} [Group G]
+    (T : Finset G) (H : Subgroup G) (hT : (T : Set G) ⊆ H) :
+    (finsetInter T H).card = T.card := by
+  classical
+  rw [← Finset.card_image_of_injective (finsetInter T H) Subtype.val_injective]
+  congr 1
+  ext x
+  simp only [Finset.mem_image, mem_finsetInter]
+  constructor
+  · rintro ⟨y, hy, rfl⟩; exact hy
+  · intro hx; exact ⟨⟨x, hT hx⟩, hx, rfl⟩
+
+end LevelFourHelpers
+
 /-- Joint non-vacuity and level-4 structural witness testing `S1set`, `S2set`, `SbarQuot 4`,
 `S1Quot 4`, `S2Quot 4`, `Gamma1Cong 4`, `Gamma2Cong 4`, and `-1 ∈ Ak 1 4`. -/
 theorem level_four :
@@ -251,7 +917,2440 @@ theorem level_four :
     (∃ b : Gamma2, b.val = gamma1 ∧ b ∈ Gamma2Cong 4) ∧
     ∃ z : GammaBar, z.val = -1 ∧ z ∉ GammaBarCong 4 ∧
       QuotientGroup.mk' (GammaBarCong 4) z ∈ Ak 1 4 := by
-  sorry
+  have hSbar : ∀ s ∈ Sbar, s ∈ GammaBar := fun s hs => Subgroup.subset_closure hs
+  have hS1 : ∀ s ∈ S1set, s ∈ GammaBar := fun s hs =>
+    Gamma1_le_GammaBar (Subgroup.subset_closure hs)
+  have hS2 : ∀ s ∈ S2set, s ∈ GammaBar := fun s hs =>
+    Gamma2_le_GammaBar (Subgroup.subset_closure hs)
+  have hred_g1 : reduceMod 4 gamma1 = 1 := by
+    rw [← map_one (reduceMod 4), ← mod4Mat_eq_iff]
+    decide
+  have hneg1_G1 : (-1 : SL(2, GaussianInt)) ∈ Gamma1 := by
+    rw [mem_Gamma1_iff]
+    refine ⟨fun i j => ?_, ?_⟩
+    · fin_cases i <;> fin_cases j <;> simp [Matrix.SpecialLinearGroup.coe_neg,
+        Matrix.SpecialLinearGroup.coe_one]
+    · simp [Matrix.SpecialLinearGroup.coe_neg, Matrix.SpecialLinearGroup.coe_one]
+  refine ⟨by decide, by decide, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [SbarQuot_def, card_quotFinset_four Sbar hSbar]
+    decide
+  · rw [S1Quot, card_finsetInter_of_subset _ _ (quotFinset_S1set_subset 4),
+      card_quotFinset_four S1set hS1]
+    decide
+  · rw [S2Quot, card_finsetInter_of_subset _ _ (quotFinset_S2set_subset 4),
+      card_quotFinset_four S2set hS2]
+    decide
+  · exact ⟨⟨gamma1, Subgroup.subset_closure (by simp [S1set])⟩, rfl, hred_g1⟩
+  · exact ⟨⟨gamma1, Subgroup.subset_closure (by simp [S2set])⟩, rfl, hred_g1⟩
+  · refine ⟨⟨-1, Gamma1_le_GammaBar hneg1_G1⟩, rfl, ?_, ?_⟩
+    · rw [mem_GammaBarCong_iff]
+      intro h
+      rw [← map_one (reduceMod 4), ← mod4Mat_eq_iff] at h
+      exact (by decide : mod4Mat (-1) ≠ mod4Mat 1) h
+    · rw [mem_Ak_iff]
+      refine ⟨fun _ => QuotientGroup.mk' (GammaBarCong 4) ⟨-1, Gamma1_le_GammaBar hneg1_G1⟩,
+        fun _ => 1, fun _ => (mem_quotImage_iff Gamma1 4 _).2
+          ⟨⟨-1, Gamma1_le_GammaBar hneg1_G1⟩, hneg1_G1, rfl⟩,
+        fun _ => Subgroup.one_mem _, ?_⟩
+      simp
+
+section ProductSetAndLiftHelpers
+
+private theorem mk_span_eq_iff (q : ℕ) (z w : GaussianInt) :
+    Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) z =
+      Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) w ↔
+      (q : ℤ) ∣ (z.re - w.re) ∧ (q : ℤ) ∣ (z.im - w.im) := by
+  rw [Ideal.Quotient.eq, Ideal.mem_span_singleton]
+  constructor
+  · rintro ⟨u, hu⟩
+    have hre := congrArg Zsqrtd.re hu
+    have him := congrArg Zsqrtd.im hu
+    simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+      Zsqrtd.im_sub, Zsqrtd.im_mul, mul_zero, zero_mul, add_zero] at hre him
+    exact ⟨⟨u.re, hre⟩, ⟨u.im, him⟩⟩
+  · rintro ⟨⟨a, ha⟩, ⟨b, hb⟩⟩
+    refine ⟨⟨a, b⟩, ?_⟩
+    ext
+    · simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+        mul_zero, zero_mul, add_zero, ha]
+    · simp only [Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+        zero_mul, add_zero, hb]
+
+private theorem reduceMod_eq_iff (q : ℕ) (g h : SL(2, GaussianInt)) :
+    reduceMod q g = reduceMod q h ↔
+      ∀ i j, (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) i j).re -
+          ((h : Matrix (Fin 2) (Fin 2) GaussianInt) i j).re) ∧
+        (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im -
+          ((h : Matrix (Fin 2) (Fin 2) GaussianInt) i j).im) := by
+  constructor
+  · intro heq i j
+    have hij := congrFun (congrFun (congrArg Subtype.val heq) i) j
+    rw [reduceMod_apply, reduceMod_apply, mk_span_eq_iff] at hij
+    exact hij
+  · intro hdiv
+    apply Subtype.ext
+    apply Matrix.ext
+    intro i j
+    rw [reduceMod_apply, reduceMod_apply, mk_span_eq_iff]
+    exact hdiv i j
+
+private theorem reduceMod_eq_of_dvd {q₁ q₂ : ℕ} (hdvd : q₁ ∣ q₂) {g h : SL(2, GaussianInt)}
+    (heq : reduceMod q₂ g = reduceMod q₂ h) : reduceMod q₁ g = reduceMod q₁ h := by
+  rw [reduceMod_eq_iff] at heq ⊢
+  have hdvdZ : (q₁ : ℤ) ∣ (q₂ : ℤ) := Int.natCast_dvd_natCast.mpr hdvd
+  intro i j
+  exact ⟨dvd_trans hdvdZ (heq i j).1, dvd_trans hdvdZ (heq i j).2⟩
+
+private theorem Ak_mono {k₁ k₂ q : ℕ} (hle : k₁ ≤ k₂) : Ak k₁ q ⊆ Ak k₂ q := by
+  intro x hx
+  rw [mem_Ak_iff] at hx ⊢
+  obtain ⟨g, h, hg, hh, rfl⟩ := hx
+  refine ⟨fun i => if hi : i.val < k₁ then g ⟨i.val, hi⟩ else 1,
+    fun i => if hi : i.val < k₁ then h ⟨i.val, hi⟩ else 1,
+    fun i => ?_, fun i => ?_, ?_⟩
+  · dsimp only
+    split_ifs with hi
+    · exact hg ⟨i.val, hi⟩
+    · exact Subgroup.one_mem _
+  · dsimp only
+    split_ifs with hi
+    · exact hh ⟨i.val, hi⟩
+    · exact Subgroup.one_mem _
+  · have hstep : ∀ (d : ℕ) (f : Fin k₁ → GammaBar ⧸ GammaBarCong q),
+        (List.ofFn fun i : Fin (k₁ + d) => if hi : i.val < k₁ then f ⟨i.val, hi⟩ else 1).prod =
+          (List.ofFn f).prod := by
+      intro d f
+      induction d with
+      | zero =>
+        congr 2
+        funext i
+        simp
+      | succ d ih =>
+        rw [← Nat.add_assoc, List.ofFn_succ', List.prod_concat]
+        have hnot : ¬ (Fin.last (k₁ + d)).val < k₁ := by simp
+        simp only [hnot, ↓reduceDIte, mul_one, Fin.val_castSucc]
+        exact ih
+    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hle
+    have hfun : (fun i : Fin (k₁ + d) =>
+        (if hi : i.val < k₁ then g ⟨i.val, hi⟩ else 1) *
+          (if hi : i.val < k₁ then h ⟨i.val, hi⟩ else 1)) =
+        (fun i : Fin (k₁ + d) =>
+          if hi : i.val < k₁ then g ⟨i.val, hi⟩ * h ⟨i.val, hi⟩ else 1) := by
+      funext i
+      split_ifs <;> simp
+    rw [hfun, hstep d (fun i => g i * h i)]
+
+private theorem Ak_mul_mem {k₁ k₂ q : ℕ} {x y : GammaBar ⧸ GammaBarCong q}
+    (hx : x ∈ Ak k₁ q) (hy : y ∈ Ak k₂ q) : x * y ∈ Ak (k₁ + k₂) q := by
+  rw [mem_Ak_iff] at hx hy ⊢
+  obtain ⟨g₁, h₁, hg₁, hh₁, rfl⟩ := hx
+  obtain ⟨g₂, h₂, hg₂, hh₂, rfl⟩ := hy
+  refine ⟨Fin.append g₁ g₂, Fin.append h₁ h₂, fun i => ?_, fun i => ?_, ?_⟩
+  · refine Fin.addCases (fun a => ?_) (fun b => ?_) i
+    · rw [Fin.append_left]; exact hg₁ a
+    · rw [Fin.append_right]; exact hg₂ b
+  · refine Fin.addCases (fun a => ?_) (fun b => ?_) i
+    · rw [Fin.append_left]; exact hh₁ a
+    · rw [Fin.append_right]; exact hh₂ b
+  · have hconcat : (fun i : Fin (k₁ + k₂) => Fin.append g₁ g₂ i * Fin.append h₁ h₂ i) =
+        Fin.append (fun i => g₁ i * h₁ i) (fun i => g₂ i * h₂ i) := by
+      funext i
+      refine Fin.addCases (fun a => ?_) (fun b => ?_) i
+      · simp [Fin.append_left]
+      · simp [Fin.append_right]
+    rw [hconcat, List.ofFn_fin_append, List.prod_append]
+
+private theorem Gamma1Quot_subset_Ak1 (q : ℕ) {x : GammaBar ⧸ GammaBarCong q}
+    (hx : x ∈ Gamma1Quot q) : x ∈ Ak 1 q := by
+  rw [mem_Ak_iff]
+  exact ⟨fun _ => x, fun _ => 1, fun _ => hx, fun _ => Subgroup.one_mem _, by simp⟩
+
+private theorem Gamma2Quot_subset_Ak1 (q : ℕ) {x : GammaBar ⧸ GammaBarCong q}
+    (hx : x ∈ Gamma2Quot q) : x ∈ Ak 1 q := by
+  rw [mem_Ak_iff]
+  exact ⟨fun _ => 1, fun _ => x, fun _ => Subgroup.one_mem _, fun _ => hx, by simp⟩
+
+private theorem Gamma1Quot_mul_Ak_mem {k q : ℕ} (hk : 0 < k) {a x : GammaBar ⧸ GammaBarCong q}
+    (ha : a ∈ Gamma1Quot q) (hx : x ∈ Ak k q) : a * x ∈ Ak k q := by
+  cases k with
+  | zero => omega
+  | succ m =>
+    rw [mem_Ak_iff] at hx ⊢
+    obtain ⟨g, h, hg, hh, rfl⟩ := hx
+    refine ⟨Fin.cons (a * g 0) (fun i : Fin m => g i.succ), h, fun i => ?_, hh, ?_⟩
+    · refine Fin.cases ?_ (fun j => ?_) i
+      · exact Subgroup.mul_mem _ ha (hg 0)
+      · exact hg j.succ
+    · rw [List.ofFn_succ, List.ofFn_succ, List.prod_cons, List.prod_cons, Fin.cons_zero]
+      simp only [Fin.cons_succ, mul_assoc]
+
+private theorem Ak_eq_univ_of_dvd {k q₁ q₂ : ℕ} (hdvd : q₁ ∣ q₂)
+    (h2 : Ak k q₂ = Set.univ) : Ak k q₁ = Set.univ := by
+  ext x
+  simp only [Set.mem_univ, iff_true]
+  obtain ⟨γ, rfl⟩ := QuotientGroup.mk'_surjective (GammaBarCong q₁) x
+  have hmem : QuotientGroup.mk' (GammaBarCong q₂) γ ∈ Ak k q₂ := by rw [h2]; trivial
+  rw [mem_Ak_iff] at hmem ⊢
+  obtain ⟨g, h, hg, hh, hprod⟩ := hmem
+  have hlift1 : ∀ i : Fin k, ∃ a : GammaBar, a.1 ∈ Gamma1 ∧
+      QuotientGroup.mk' (GammaBarCong q₂) a = g i := fun i =>
+    (mem_quotImage_iff Gamma1 q₂ (g i)).1 (hg i)
+  have hlift2 : ∀ i : Fin k, ∃ b : GammaBar, b.1 ∈ Gamma2 ∧
+      QuotientGroup.mk' (GammaBarCong q₂) b = h i := fun i =>
+    (mem_quotImage_iff Gamma2 q₂ (h i)).1 (hh i)
+  choose a ha hga using hlift1
+  choose b hb hhb using hlift2
+  refine ⟨fun i => QuotientGroup.mk' (GammaBarCong q₁) (a i),
+    fun i => QuotientGroup.mk' (GammaBarCong q₁) (b i),
+    fun i => (mem_quotImage_iff Gamma1 q₁ _).2 ⟨a i, ha i, rfl⟩,
+    fun i => (mem_quotImage_iff Gamma2 q₁ _).2 ⟨b i, hb i, rfl⟩, ?_⟩
+  let w : GammaBar := (List.ofFn fun i => a i * b i).prod
+  have hw2 : QuotientGroup.mk' (GammaBarCong q₂) w = QuotientGroup.mk' (GammaBarCong q₂) γ := by
+    rw [hprod]
+    dsimp only [w]
+    rw [map_list_prod, List.map_ofFn]
+    congr 2
+    funext i
+    simp only [Function.comp_apply, map_mul, hga, hhb]
+  have hw1 : QuotientGroup.mk' (GammaBarCong q₁) w = QuotientGroup.mk' (GammaBarCong q₁) γ :=
+    (mk_eq_mk_iff_reduceMod q₁ w γ).2
+      (reduceMod_eq_of_dvd hdvd ((mk_eq_mk_iff_reduceMod q₂ w γ).1 hw2))
+  rw [← hw1]
+  dsimp only [w]
+  rw [map_list_prod, List.map_ofFn]
+  congr 1
+
+private theorem SbarQuot_subset_Ak1 (q : ℕ) {s : GammaBar ⧸ GammaBarCong q}
+    (hs : s ∈ SbarQuot q) : s ∈ Ak 1 q := by
+  rw [SbarQuot_def, mem_quotFinset] at hs
+  obtain ⟨g, hg, rfl⟩ := hs
+  simp only [Sbar, Finset.mem_insert, Finset.mem_singleton] at hg
+  rcases hg with h | h | h | h | h | h | h | h | h | h | h | h
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S1set]), rfl⟩)
+  · exact Gamma2Quot_subset_Ak1 q ((mem_quotImage_iff Gamma2 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S2set]), rfl⟩)
+  · exact Gamma2Quot_subset_Ak1 q ((mem_quotImage_iff Gamma2 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S2set]), rfl⟩)
+  · exact Gamma2Quot_subset_Ak1 q ((mem_quotImage_iff Gamma2 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S2set]), rfl⟩)
+  · exact Gamma2Quot_subset_Ak1 q ((mem_quotImage_iff Gamma2 q _).2
+      ⟨g, h ▸ Subgroup.subset_closure (by simp [S2set]), rfl⟩)
+
+private theorem Ak_eq_univ_of_ker_subset {q d : ℕ} [NeZero q] {H : Type*} [Group H] [Finite H]
+    (π : (GammaBar ⧸ GammaBarCong q) →* H)
+    (hker : ∀ x, π x = 1 → x ∈ Ak d q) :
+    Ak (Nat.card H + d) q = Set.univ := by
+  classical
+  let _ : Fintype H := Fintype.ofFinite H
+  let S : ℕ → Finset H := fun t => Finset.univ.filter fun y => ∃ x ∈ Ak t q, π x = y
+  have hmemS : ∀ t y, y ∈ S t ↔ ∃ x ∈ Ak t q, π x = y := fun t y => by simp [S]
+  have h1S0 : (1 : H) ∈ S 0 := (hmemS 0 1).2 ⟨1, one_mem_Ak 0 q, map_one π⟩
+  have hmono : ∀ t, S t ⊆ S (t + 1) := fun t y hy => by
+    obtain ⟨x, hx, rfl⟩ := (hmemS t y).1 hy
+    exact (hmemS (t + 1) (π x)).2 ⟨x, Ak_mono (Nat.le_succ t) hx, rfl⟩
+  have h1St : ∀ t, (1 : H) ∈ S t := by
+    intro t
+    induction t with
+    | zero => exact h1S0
+    | succ t ih => exact hmono t ih
+  have hstab : ∀ t, S t = S (t + 1) → ∀ g : GammaBar ⧸ GammaBarCong q, π g ∈ S t := by
+    intro t heq g
+    have hmul_s : ∀ s ∈ SbarQuot q, ∀ y ∈ S t, y * π s ∈ S t := by
+      intro s hs y hy
+      obtain ⟨x, hx, rfl⟩ := (hmemS t y).1 hy
+      rw [heq, hmemS]
+      exact ⟨x * s, Ak_mul_mem hx (SbarQuot_subset_Ak1 q hs), map_mul π x s⟩
+    have hcl : g ∈ Subgroup.closure (SbarQuot q : Set (GammaBar ⧸ GammaBarCong q)) := by
+      rw [closure_SbarQuot q]; trivial
+    have hQ : (∀ y ∈ S t, y * π g ∈ S t) ∧ (∀ y ∈ S t, y * π g⁻¹ ∈ S t) := by
+      refine Subgroup.closure_induction (p := fun u _ =>
+          (∀ y ∈ S t, y * π u ∈ S t) ∧ (∀ y ∈ S t, y * π u⁻¹ ∈ S t)) ?_ ?_ ?_ ?_ hcl
+      · intro s hs
+        exact ⟨hmul_s s hs, hmul_s s⁻¹ (inv_mem_SbarQuot q s hs)⟩
+      · exact ⟨fun y hy => by simpa using hy, fun y hy => by simpa using hy⟩
+      · intro a b _ _ ha hb
+        refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+        · rw [map_mul, ← mul_assoc]; exact hb.1 _ (ha.1 y hy)
+        · rw [mul_inv_rev, map_mul, ← mul_assoc]; exact ha.2 _ (hb.2 y hy)
+      · intro a _ ha
+        exact ⟨ha.2, by simpa using ha.1⟩
+    simpa using hQ.1 1 (h1St t)
+  have hgrow : ∀ t : ℕ, (∀ g : GammaBar ⧸ GammaBarCong q, π g ∈ S t) ∨ t + 1 ≤ (S t).card := by
+    intro t
+    induction t with
+    | zero => exact Or.inr (Finset.card_pos.2 ⟨1, h1S0⟩)
+    | succ t ih =>
+      rcases ih with hall | hcard
+      · exact Or.inl (fun g => hmono t (hall g))
+      · by_cases heq : S t = S (t + 1)
+        · exact Or.inl (fun g => hmono t (hstab t heq g))
+        · have hss : S t ⊂ S (t + 1) := Finset.ssubset_iff_subset_ne.2 ⟨hmono t, heq⟩
+          have hlt : (S t).card < (S (t + 1)).card := Finset.card_lt_card hss
+          exact Or.inr (by omega)
+  have hall : ∀ g : GammaBar ⧸ GammaBarCong q, π g ∈ S (Nat.card H) := by
+    rcases hgrow (Nat.card H) with h | h
+    · exact h
+    · have hle : (S (Nat.card H)).card ≤ Nat.card H := by
+        rw [Nat.card_eq_fintype_card]
+        exact Finset.card_le_univ _
+      omega
+  ext g
+  simp only [Set.mem_univ, iff_true]
+  obtain ⟨x, hx, hpx⟩ := (hmemS (Nat.card H) (π g)).1 (hall g)
+  have hker_mem : x⁻¹ * g ∈ Ak d q := hker (x⁻¹ * g) (by rw [map_mul, map_inv, hpx, inv_mul_cancel])
+  have hg_eq : g = x * (x⁻¹ * g) := by group
+  rw [hg_eq]
+  exact Ak_mul_mem hx hker_mem
+
+private theorem exists_sl2_int_lift (m : ℕ) (hm : 0 < m) (a₀ b₀ c₀ d₀ : ℤ)
+    (hdet : (m : ℤ) ∣ (a₀ * d₀ - b₀ * c₀ - 1)) :
+    ∃ a b c d : ℤ, a * d - b * c = 1 ∧
+      (m : ℤ) ∣ (a - a₀) ∧ (m : ℤ) ∣ (b - b₀) ∧ (m : ℤ) ∣ (c - c₀) ∧ (m : ℤ) ∣ (d - d₀) := by
+  let d : ℤ := if d₀ = 0 then (m : ℤ) else d₀
+  have hd_ne : d ≠ 0 := by
+    dsimp only [d]; split_ifs with h0
+    · exact Int.natCast_ne_zero.mpr hm.ne'
+    · exact h0
+  have hd_mod : (m : ℤ) ∣ (d - d₀) := by
+    dsimp only [d]; split_ifs with h0
+    · simp [h0]
+    · simp
+  let l : List ℕ := d.natAbs.primeFactorsList.filter (fun p => decide (¬ (p : ℤ) ∣ c₀))
+  let t : ℤ := (l.prod : ℕ)
+  let c : ℤ := c₀ + t * (m : ℤ)
+  have hc_mod : (m : ℤ) ∣ (c - c₀) := ⟨t, by dsimp only [c]; ring⟩
+  have hgcd : Int.gcd c d = 1 := by
+    by_contra hne
+    have hgt : 1 < Int.gcd c d := by
+      have hpos : 0 < Int.gcd c d := Nat.pos_of_ne_zero fun h0 =>
+        hd_ne (Int.natAbs_eq_zero.mp (Nat.eq_zero_of_gcd_eq_zero_right h0))
+      omega
+    let p := (Int.gcd c d).minFac
+    have hp : p.Prime := Nat.minFac_prime (by omega)
+    have hpdvd : p ∣ Int.gcd c d := Nat.minFac_dvd _
+    have hpc : (p : ℤ) ∣ c := Int.natCast_dvd.mpr (dvd_trans hpdvd (Nat.gcd_dvd_left _ _))
+    have hpd_nat : p ∣ d.natAbs := dvd_trans hpdvd (Nat.gcd_dvd_right _ _)
+    have hpd : (p : ℤ) ∣ d := Int.natCast_dvd.mpr hpd_nat
+    by_cases hpc0 : (p : ℤ) ∣ c₀
+    · have hpm : ¬ (p : ℤ) ∣ (m : ℤ) := by
+        intro hpm
+        have hpd0 : (p : ℤ) ∣ d₀ := by
+          obtain ⟨k, hk⟩ := hd_mod
+          have : d₀ = d - (m : ℤ) * k := by linarith
+          rw [this]
+          exact dvd_sub hpd (dvd_mul_of_dvd_left hpm k)
+        have h1 : (p : ℤ) ∣ (a₀ * d₀ - b₀ * c₀ - 1) := dvd_trans hpm hdet
+        have h2 : (p : ℤ) ∣ (a₀ * d₀ - b₀ * c₀) :=
+          dvd_sub (dvd_mul_of_dvd_right hpd0 a₀) (dvd_mul_of_dvd_right hpc0 b₀)
+        have h3 : (p : ℤ) ∣ 1 := by
+          have : (1 : ℤ) = (a₀ * d₀ - b₀ * c₀) - (a₀ * d₀ - b₀ * c₀ - 1) := by ring
+          rw [this]
+          exact dvd_sub h2 h1
+        have hp1 : p ∣ 1 := Int.natCast_dvd_natCast.mp h3
+        exact hp.not_dvd_one hp1
+      have hpt : ¬ p ∣ l.prod := by
+        intro hpt
+        have hmem : p ∈ l :=
+          mem_list_primes_of_dvd_prod (Nat.prime_iff.mp hp)
+            (fun q hq => Nat.prime_iff.mp
+              (Nat.prime_of_mem_primeFactorsList (List.mem_of_mem_filter hq))) hpt
+        have hfilt : ¬ (p : ℤ) ∣ c₀ := of_decide_eq_true (List.mem_filter.mp hmem).2
+        exact hfilt hpc0
+      have hptm_nat : p ∣ l.prod * m := by
+        have hptm : (p : ℤ) ∣ t * (m : ℤ) := by
+          have : t * (m : ℤ) = c - c₀ := by dsimp only [c]; ring
+          rw [this]
+          exact dvd_sub hpc hpc0
+        have hcast : ((l.prod * m : ℕ) : ℤ) = t * (m : ℤ) := by dsimp only [t]; push_cast; rfl
+        rw [← hcast] at hptm
+        exact Int.natCast_dvd_natCast.mp hptm
+      rcases hp.dvd_mul.mp hptm_nat with h | h
+      · exact hpt h
+      · exact hpm (Int.natCast_dvd_natCast.mpr h)
+    · have hmem_pf : p ∈ d.natAbs.primeFactorsList :=
+        (Nat.mem_primeFactorsList (Int.natAbs_ne_zero.mpr hd_ne)).2 ⟨hp, hpd_nat⟩
+      have hmem_l : p ∈ l := List.mem_filter.2 ⟨hmem_pf, decide_eq_true hpc0⟩
+      have hpt : (p : ℤ) ∣ t := Int.natCast_dvd_natCast.mpr (List.dvd_prod hmem_l)
+      have hptm : (p : ℤ) ∣ t * (m : ℤ) := dvd_mul_of_dvd_left hpt _
+      have : c₀ = c - t * (m : ℤ) := by dsimp only [c]; ring
+      exact hpc0 (this ▸ dvd_sub hpc hptm)
+  have hbez := Int.gcd_eq_gcd_ab c d
+  rw [hgcd] at hbez
+  let u : ℤ := c.gcdB d
+  let v : ℤ := -c.gcdA d
+  have huv : u * d - v * c = 1 := by
+    dsimp only [u, v]
+    push_cast at hbez
+    linarith
+  have hdet' : (m : ℤ) ∣ (a₀ * d - b₀ * c - 1) := by
+    obtain ⟨kd, hkd⟩ := hd_mod
+    obtain ⟨kc, hkc⟩ := hc_mod
+    obtain ⟨k0, hk0⟩ := hdet
+    refine ⟨k0 + a₀ * kd - b₀ * kc, ?_⟩
+    have hd_eq : d = d₀ + (m : ℤ) * kd := by linarith
+    have hc_eq : c = c₀ + (m : ℤ) * kc := by linarith
+    rw [hd_eq, hc_eq]
+    linear_combination hk0
+  obtain ⟨r, hr⟩ := hdet'
+  let a : ℤ := a₀ - r * (m : ℤ) * u
+  let b : ℤ := b₀ - r * (m : ℤ) * v
+  refine ⟨a, b, c, d, ?_, ⟨-(r * u), by dsimp only [a]; ring⟩,
+    ⟨-(r * v), by dsimp only [b]; ring⟩, hc_mod, hd_mod⟩
+  dsimp only [a, b]
+  linear_combination hr - r * (m : ℤ) * huv
+
+private def sl2OfInt (a b c d : ℤ) (h : a * d - b * c = 1) : SL(2, GaussianInt) :=
+  ⟨!![⟨a, 0⟩, ⟨b, 0⟩; ⟨c, 0⟩, ⟨d, 0⟩], by
+    rw [Matrix.det_fin_two_of]
+    ext
+    · simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, mul_zero, add_zero]
+      exact h
+    · simp only [Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.im_one, mul_zero, zero_mul, add_zero,
+        sub_self]⟩
+
+private theorem sl2OfInt_mem_Gamma1 (a b c d : ℤ) (h : a * d - b * c = 1) (hb : (4 : ℤ) ∣ b) :
+    sl2OfInt a b c d h ∈ Gamma1 := by
+  rw [mem_Gamma1_iff]
+  refine ⟨fun i j => by fin_cases i <;> fin_cases j <;> rfl, hb⟩
+
+private theorem exists_int_crt {m₁ m₂ : ℕ} (hcop : Nat.Coprime m₁ m₂) (x₁ x₂ : ℤ) :
+    ∃ x : ℤ, (m₁ : ℤ) ∣ (x - x₁) ∧ (m₂ : ℤ) ∣ (x - x₂) := by
+  have hbez := Int.gcd_eq_gcd_ab (m₁ : ℤ) (m₂ : ℤ)
+  have hgcd : Int.gcd (m₁ : ℤ) (m₂ : ℤ) = 1 := hcop
+  rw [hgcd] at hbez
+  let u : ℤ := Int.gcdA (m₁ : ℤ) (m₂ : ℤ)
+  let v : ℤ := Int.gcdB (m₁ : ℤ) (m₂ : ℤ)
+  have huv : (m₁ : ℤ) * u + (m₂ : ℤ) * v = 1 := by
+    dsimp only [u, v]
+    push_cast at hbez
+    linarith
+  refine ⟨x₁ * ((m₂ : ℤ) * v) + x₂ * ((m₁ : ℤ) * u), ?_, ?_⟩
+  · refine ⟨(x₂ - x₁) * u, ?_⟩
+    linear_combination x₁ * huv
+  · refine ⟨(x₁ - x₂) * v, ?_⟩
+    linear_combination x₂ * huv
+
+private theorem isCoprime_natCast {a b : ℕ} (h : Nat.Coprime a b) :
+    IsCoprime (a : ℤ) (b : ℤ) := by
+  rw [Int.isCoprime_iff_gcd_eq_one, Int.gcd_natCast_natCast]
+  exact h
+
+private theorem exists_mem_Gamma1_of_det_mod_odd (q : ℕ) (hq : 0 < q) (hodd : Nat.Coprime 4 q)
+    (a₀ b₀ c₀ d₀ : ℤ) (hdet : (q : ℤ) ∣ (a₀ * d₀ - b₀ * c₀ - 1)) :
+    ∃ g ∈ Gamma1,
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - a₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - b₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - c₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - d₀) := by
+  obtain ⟨a₁, ha14, ha1q⟩ := exists_int_crt hodd 1 a₀
+  obtain ⟨b₁, hb14, hb1q⟩ := exists_int_crt hodd 0 b₀
+  obtain ⟨c₁, hc14, hc1q⟩ := exists_int_crt hodd 0 c₀
+  obtain ⟨d₁, hd14, hd1q⟩ := exists_int_crt hodd 1 d₀
+  have hdet4 : ((4 : ℕ) : ℤ) ∣ (a₁ * d₁ - b₁ * c₁ - 1) := by
+    obtain ⟨ka, hka⟩ := ha14; obtain ⟨kb, hkb⟩ := hb14
+    obtain ⟨kc, hkc⟩ := hc14; obtain ⟨kd, hkd⟩ := hd14
+    have ha' : a₁ = 4 * ka + 1 := by push_cast at hka; linarith
+    have hb' : b₁ = 4 * kb := by push_cast at hkb; linarith
+    have hc' : c₁ = 4 * kc := by push_cast at hkc; linarith
+    have hd' : d₁ = 4 * kd + 1 := by push_cast at hkd; linarith
+    refine ⟨ka + kd + 4 * ka * kd - 4 * kb * kc, ?_⟩
+    rw [ha', hb', hc', hd']; push_cast; ring
+  have hdetq : (q : ℤ) ∣ (a₁ * d₁ - b₁ * c₁ - 1) := by
+    obtain ⟨ka, hka⟩ := ha1q; obtain ⟨kb, hkb⟩ := hb1q
+    obtain ⟨kc, hkc⟩ := hc1q; obtain ⟨kd, hkd⟩ := hd1q
+    obtain ⟨k0, hk0⟩ := hdet
+    refine ⟨k0 + a₀ * kd + d₁ * ka - b₀ * kc - c₁ * kb, ?_⟩
+    linear_combination hk0 + d₁ * hka + a₀ * hkd - c₁ * hkb - b₀ * hkc
+  have hdet4q : ((4 * q : ℕ) : ℤ) ∣ (a₁ * d₁ - b₁ * c₁ - 1) := by
+    rw [Nat.cast_mul]
+    exact (isCoprime_natCast hodd).mul_dvd hdet4 hdetq
+  obtain ⟨a, b, c, d, habcd, ha, hb, hc, hd⟩ :=
+    exists_sl2_int_lift (4 * q) (by omega) a₁ b₁ c₁ d₁ hdet4q
+  have h4_dvd : (4 : ℤ) ∣ ((4 * q : ℕ) : ℤ) := ⟨q, by push_cast; ring⟩
+  have hq_dvd : (q : ℤ) ∣ ((4 * q : ℕ) : ℤ) := ⟨4, by push_cast; ring⟩
+  have hb4 : (4 : ℤ) ∣ b := by
+    have h1 : (4 : ℤ) ∣ (b - b₁) := dvd_trans h4_dvd hb
+    have h2 : (4 : ℤ) ∣ b₁ := by simpa using hb14
+    have : b = (b - b₁) + b₁ := by ring
+    exact this ▸ dvd_add h1 h2
+  refine ⟨sl2OfInt a b c d habcd, sl2OfInt_mem_Gamma1 a b c d habcd hb4, ?_, ?_, ?_, ?_⟩
+  · have : a - a₀ = (a - a₁) + (a₁ - a₀) := by ring
+    exact this ▸ dvd_add (dvd_trans hq_dvd ha) ha1q
+  · have : b - b₀ = (b - b₁) + (b₁ - b₀) := by ring
+    exact this ▸ dvd_add (dvd_trans hq_dvd hb) hb1q
+  · have : c - c₀ = (c - c₁) + (c₁ - c₀) := by ring
+    exact this ▸ dvd_add (dvd_trans hq_dvd hc) hc1q
+  · have : d - d₀ = (d - d₁) + (d₁ - d₀) := by ring
+    exact this ▸ dvd_add (dvd_trans hq_dvd hd) hd1q
+
+private theorem exists_mem_Gamma1_of_det_mod_four (q : ℕ) (hq : 0 < q) (h4q : 4 ∣ q)
+    (a₀ b₀ c₀ d₀ : ℤ) (hb4 : (4 : ℤ) ∣ b₀) (hdet : (q : ℤ) ∣ (a₀ * d₀ - b₀ * c₀ - 1)) :
+    ∃ g ∈ Gamma1,
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - a₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - b₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - c₀) ∧
+      (q : ℤ) ∣ (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - d₀) := by
+  obtain ⟨a, b, c, d, habcd, ha, hb, hc, hd⟩ := exists_sl2_int_lift q hq a₀ b₀ c₀ d₀ hdet
+  have hb4' : (4 : ℤ) ∣ b := by
+    have h4qZ : (4 : ℤ) ∣ (q : ℤ) := Int.natCast_dvd_natCast.mpr h4q
+    have : b = (b - b₀) + b₀ := by ring
+    exact this ▸ dvd_add (dvd_trans h4qZ hb) hb4
+  exact ⟨sl2OfInt a b c d habcd, sl2OfInt_mem_Gamma1 a b c d habcd hb4', ha, hb, hc, hd⟩
+
+private theorem crt_Gamma1_aux {q₁ q₂ : ℕ} (hq₁ : 0 < q₁) (hq₂ : 0 < q₂)
+    (hcop : Nat.Coprime q₁ q₂) (hodd₂ : Nat.Coprime 4 q₂) (a b : Gamma1) :
+    ∃ g : Gamma1, reduceMod q₁ g.1 = reduceMod q₁ a.1 ∧ reduceMod q₂ g.1 = reduceMod q₂ b.1 := by
+  have hcop4 : Nat.Coprime (4 * q₁) q₂ := hodd₂.mul_left hcop
+  let Ma := (a.1 : Matrix (Fin 2) (Fin 2) GaussianInt)
+  let Mb := (b.1 : Matrix (Fin 2) (Fin 2) GaussianInt)
+  have ha_im := ((mem_Gamma1_iff a.1).1 a.2).1
+  have ha_4 := ((mem_Gamma1_iff a.1).1 a.2).2
+  have hb_im := ((mem_Gamma1_iff b.1).1 b.2).1
+  obtain ⟨x00, hx00_1, hx00_2⟩ := exists_int_crt hcop4 (Ma 0 0).re (Mb 0 0).re
+  obtain ⟨x01, hx01_1, hx01_2⟩ := exists_int_crt hcop4 (Ma 0 1).re (Mb 0 1).re
+  obtain ⟨x10, hx10_1, hx10_2⟩ := exists_int_crt hcop4 (Ma 1 0).re (Mb 1 0).re
+  obtain ⟨x11, hx11_1, hx11_2⟩ := exists_int_crt hcop4 (Ma 1 1).re (Mb 1 1).re
+  have hdet_a : (Ma 0 0).re * (Ma 1 1).re - (Ma 0 1).re * (Ma 1 0).re = 1 := by
+    have h0 : Ma 0 0 * Ma 1 1 - Ma 0 1 * Ma 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]; exact a.1.2
+    have hre := congrArg Zsqrtd.re h0
+    simpa only [Ma, Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, ha_im, mul_zero, add_zero] using hre
+  have hdet_b : (Mb 0 0).re * (Mb 1 1).re - (Mb 0 1).re * (Mb 1 0).re = 1 := by
+    have h0 : Mb 0 0 * Mb 1 1 - Mb 0 1 * Mb 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]; exact b.1.2
+    have hre := congrArg Zsqrtd.re h0
+    simpa only [Mb, Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, hb_im, mul_zero, add_zero] using hre
+  have hdet1 : ((4 * q₁ : ℕ) : ℤ) ∣ (x00 * x11 - x01 * x10 - 1) := by
+    obtain ⟨k00, h00⟩ := hx00_1; obtain ⟨k01, h01⟩ := hx01_1
+    obtain ⟨k10, h10⟩ := hx10_1; obtain ⟨k11, h11⟩ := hx11_1
+    refine ⟨x11 * k00 + (Ma 0 0).re * k11 - x10 * k01 - (Ma 0 1).re * k10, ?_⟩
+    linear_combination x11 * h00 + (Ma 0 0).re * h11 - x10 * h01 - (Ma 0 1).re * h10 + hdet_a
+  have hdet2 : (q₂ : ℤ) ∣ (x00 * x11 - x01 * x10 - 1) := by
+    obtain ⟨k00, h00⟩ := hx00_2; obtain ⟨k01, h01⟩ := hx01_2
+    obtain ⟨k10, h10⟩ := hx10_2; obtain ⟨k11, h11⟩ := hx11_2
+    refine ⟨x11 * k00 + (Mb 0 0).re * k11 - x10 * k01 - (Mb 0 1).re * k10, ?_⟩
+    linear_combination x11 * h00 + (Mb 0 0).re * h11 - x10 * h01 - (Mb 0 1).re * h10 + hdet_b
+  have hdet12 : ((4 * q₁ * q₂ : ℕ) : ℤ) ∣ (x00 * x11 - x01 * x10 - 1) := by
+    rw [Nat.cast_mul]
+    exact (isCoprime_natCast hcop4).mul_dvd hdet1 hdet2
+  have hx01_4 : (4 : ℤ) ∣ x01 := by
+    have h4_dvd : (4 : ℤ) ∣ ((4 * q₁ : ℕ) : ℤ) := ⟨q₁, by push_cast; ring⟩
+    have : x01 = (x01 - (Ma 0 1).re) + (Ma 0 1).re := by ring
+    exact this ▸ dvd_add (dvd_trans h4_dvd hx01_1) ha_4
+  obtain ⟨g, hg, h00, h01, h10, h11⟩ := exists_mem_Gamma1_of_det_mod_four (4 * q₁ * q₂)
+    (by positivity) ⟨q₁ * q₂, by ring⟩ x00 x01 x10 x11 hx01_4 hdet12
+  have hg_im := ((mem_Gamma1_iff g).1 hg).1
+  have hq1_dvd : (q₁ : ℤ) ∣ ((4 * q₁ * q₂ : ℕ) : ℤ) := ⟨4 * q₂, by push_cast; ring⟩
+  have hq1_dvd4 : (q₁ : ℤ) ∣ ((4 * q₁ : ℕ) : ℤ) := ⟨4, by push_cast; ring⟩
+  have hq2_dvd : (q₂ : ℤ) ∣ ((4 * q₁ * q₂ : ℕ) : ℤ) := ⟨4 * q₁, by push_cast; ring⟩
+  refine ⟨⟨g, hg⟩, ?_, ?_⟩
+  · rw [reduceMod_eq_iff]
+    intro i j
+    refine ⟨?_, by simp [hg_im, ha_im]⟩
+    fin_cases i <;> fin_cases j
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - (Ma 0 0).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - x00) + (x00 - (Ma 0 0).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq1_dvd h00) (dvd_trans hq1_dvd4 hx00_1)
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - (Ma 0 1).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - x01) + (x01 - (Ma 0 1).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq1_dvd h01) (dvd_trans hq1_dvd4 hx01_1)
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - (Ma 1 0).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - x10) + (x10 - (Ma 1 0).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq1_dvd h10) (dvd_trans hq1_dvd4 hx10_1)
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - (Ma 1 1).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - x11) + (x11 - (Ma 1 1).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq1_dvd h11) (dvd_trans hq1_dvd4 hx11_1)
+  · rw [reduceMod_eq_iff]
+    intro i j
+    refine ⟨?_, by simp [hg_im, hb_im]⟩
+    fin_cases i <;> fin_cases j
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - (Mb 0 0).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re - x00) + (x00 - (Mb 0 0).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq2_dvd h00) hx00_2
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - (Mb 0 1).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - x01) + (x01 - (Mb 0 1).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq2_dvd h01) hx01_2
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - (Mb 1 0).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - x10) + (x10 - (Mb 1 0).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq2_dvd h10) hx10_2
+    · have : ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - (Mb 1 1).re =
+          (((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re - x11) + (x11 - (Mb 1 1).re) := by ring
+      exact this ▸ dvd_add (dvd_trans hq2_dvd h11) hx11_2
+
+private theorem crt_Gamma1 {q₁ q₂ : ℕ} (hq₁ : 0 < q₁) (hq₂ : 0 < q₂)
+    (hcop : Nat.Coprime q₁ q₂) (a b : Gamma1) :
+    ∃ g : Gamma1, reduceMod q₁ g.1 = reduceMod q₁ a.1 ∧ reduceMod q₂ g.1 = reduceMod q₂ b.1 := by
+  by_cases h2 : 2 ∣ q₂
+  · have hodd1 : Nat.Coprime 2 q₁ := by
+      rw [Nat.coprime_two_left]
+      by_contra heven
+      rw [Nat.not_odd_iff_even, even_iff_two_dvd] at heven
+      have h2g : 2 ∣ Nat.gcd q₁ q₂ := Nat.dvd_gcd heven h2
+      rw [hcop] at h2g
+      omega
+    have h41 : Nat.Coprime 4 q₁ := by
+      simpa [show (2 : ℕ) ^ 2 = 4 by norm_num] using hodd1.pow_left 2
+    obtain ⟨g, hg2, hg1⟩ := crt_Gamma1_aux hq₂ hq₁ hcop.symm h41 b a
+    exact ⟨g, hg1, hg2⟩
+  · have hodd2 : Nat.Coprime 2 q₂ := by
+      rw [Nat.coprime_two_left, Nat.odd_iff]
+      omega
+    have h42 : Nat.Coprime 4 q₂ := by
+      simpa [show (2 : ℕ) ^ 2 = 4 by norm_num] using hodd2.pow_left 2
+    exact crt_Gamma1_aux hq₁ hq₂ hcop h42 a b
+
+private theorem crt_Gamma2 {q₁ q₂ : ℕ} (hq₁ : 0 < q₁) (hq₂ : 0 < q₂)
+    (hcop : Nat.Coprime q₁ q₂) (a b : Gamma2) :
+    ∃ g : Gamma2, reduceMod q₁ g.1 = reduceMod q₁ a.1 ∧ reduceMod q₂ g.1 = reduceMod q₂ b.1 := by
+  rcases a with ⟨a, ha⟩
+  rcases b with ⟨b, hb⟩
+  rw [Gamma2_eq_conj_Gamma1] at ha hb
+  obtain ⟨a', ha', ha_eq⟩ := ha
+  obtain ⟨b', hb', hb_eq⟩ := hb
+  obtain ⟨g', hg1, hg2⟩ := crt_Gamma1 hq₁ hq₂ hcop ⟨a', ha'⟩ ⟨b', hb'⟩
+  have hg_mem : matT * g'.1 * matT⁻¹ ∈ Gamma2 := by
+    rw [Gamma2_eq_conj_Gamma1]
+    exact ⟨g'.1, g'.2, rfl⟩
+  refine ⟨⟨matT * g'.1 * matT⁻¹, hg_mem⟩, ?_, ?_⟩
+  · dsimp only
+    have h1 : matT * a' * matT⁻¹ = a := ha_eq
+    rw [← h1, map_mul, map_mul, map_mul, map_mul, hg1]
+  · dsimp only
+    have h2 : matT * b' * matT⁻¹ = b := hb_eq
+    rw [← h2, map_mul, map_mul, map_mul, map_mul, hg2]
+
+private def prodOfPairs {k : ℕ} (a : Fin k → Gamma1) (b : Fin k → Gamma2) : GammaBar :=
+  (List.ofFn fun i =>
+    (⟨(a i).1, Gamma1_le_GammaBar (a i).2⟩ : GammaBar) *
+      ⟨(b i).1, Gamma2_le_GammaBar (b i).2⟩).prod
+
+private theorem mk_prodOfPairs (q k : ℕ) (a : Fin k → Gamma1) (b : Fin k → Gamma2) :
+    QuotientGroup.mk' (GammaBarCong q) (prodOfPairs a b) =
+      (List.ofFn fun i =>
+        QuotientGroup.mk' (GammaBarCong q) ⟨(a i).1, Gamma1_le_GammaBar (a i).2⟩ *
+          QuotientGroup.mk' (GammaBarCong q) ⟨(b i).1, Gamma2_le_GammaBar (b i).2⟩).prod := by
+  unfold prodOfPairs
+  rw [map_list_prod, List.map_ofFn]
+  congr 1
+
+private theorem mem_Ak_iff_exists_pairs {k q : ℕ} (γ : GammaBar) :
+    QuotientGroup.mk' (GammaBarCong q) γ ∈ Ak k q ↔
+      ∃ (a : Fin k → Gamma1) (b : Fin k → Gamma2),
+        reduceMod q γ.1 = reduceMod q (prodOfPairs a b).1 := by
+  constructor
+  · intro hmem
+    rw [mem_Ak_iff] at hmem
+    obtain ⟨g, h, hg, hh, hprod⟩ := hmem
+    have hl : ∀ i, ∃ a : Gamma1, QuotientGroup.mk' (GammaBarCong q)
+        ⟨a.1, Gamma1_le_GammaBar a.2⟩ = g i := fun i => by
+      obtain ⟨u, hu, heq⟩ := (mem_quotImage_iff Gamma1 q (g i)).1 (hg i)
+      exact ⟨⟨u.1, hu⟩, heq⟩
+    have hr : ∀ i, ∃ b : Gamma2, QuotientGroup.mk' (GammaBarCong q)
+        ⟨b.1, Gamma2_le_GammaBar b.2⟩ = h i := fun i => by
+      obtain ⟨u, hu, heq⟩ := (mem_quotImage_iff Gamma2 q (h i)).1 (hh i)
+      exact ⟨⟨u.1, hu⟩, heq⟩
+    choose a ha using hl
+    choose b hb using hr
+    refine ⟨a, b, ?_⟩
+    apply (mk_eq_mk_iff_reduceMod q γ (prodOfPairs a b)).1
+    rw [hprod, mk_prodOfPairs]
+    congr 1
+    congr 1
+    funext i
+    rw [ha i, hb i]
+  · rintro ⟨a, b, hred⟩
+    rw [mem_Ak_iff]
+    refine ⟨fun i => QuotientGroup.mk' (GammaBarCong q) ⟨(a i).1, Gamma1_le_GammaBar (a i).2⟩,
+      fun i => QuotientGroup.mk' (GammaBarCong q) ⟨(b i).1, Gamma2_le_GammaBar (b i).2⟩,
+      fun i => (mem_quotImage_iff Gamma1 q _).2
+        ⟨⟨(a i).1, Gamma1_le_GammaBar (a i).2⟩, (a i).2, rfl⟩,
+      fun i => (mem_quotImage_iff Gamma2 q _).2
+        ⟨⟨(b i).1, Gamma2_le_GammaBar (b i).2⟩, (b i).2, rfl⟩, ?_⟩
+    rw [← mk_prodOfPairs]
+    exact (mk_eq_mk_iff_reduceMod q γ (prodOfPairs a b)).2 hred
+
+private theorem reduceMod_prodOfPairs_congr {q k : ℕ}
+    (a₁ a₂ : Fin k → Gamma1) (b₁ b₂ : Fin k → Gamma2)
+    (ha : ∀ i, reduceMod q (a₁ i).1 = reduceMod q (a₂ i).1)
+    (hb : ∀ i, reduceMod q (b₁ i).1 = reduceMod q (b₂ i).1) :
+    reduceMod q (prodOfPairs a₁ b₁).1 = reduceMod q (prodOfPairs a₂ b₂).1 := by
+  apply (mk_eq_mk_iff_reduceMod q (prodOfPairs a₁ b₁) (prodOfPairs a₂ b₂)).1
+  rw [mk_prodOfPairs, mk_prodOfPairs]
+  congr 1
+  congr 1
+  funext i
+  congr 1
+  · exact (mk_eq_mk_iff_reduceMod q _ _).2 (ha i)
+  · exact (mk_eq_mk_iff_reduceMod q _ _).2 (hb i)
+
+private theorem Ak_mul_of_coprime {k q₁ q₂ : ℕ} (hq₁ : 0 < q₁) (hq₂ : 0 < q₂)
+    (hcop : Nat.Coprime q₁ q₂) (h1 : Ak k q₁ = Set.univ) (h2 : Ak k q₂ = Set.univ) :
+    Ak k (q₁ * q₂) = Set.univ := by
+  ext x
+  simp only [Set.mem_univ, iff_true]
+  obtain ⟨γ, rfl⟩ := QuotientGroup.mk'_surjective (GammaBarCong (q₁ * q₂)) x
+  obtain ⟨a₁, b₁, hred₁⟩ := (mem_Ak_iff_exists_pairs γ).1 (by rw [h1]; trivial)
+  obtain ⟨a₂, b₂, hred₂⟩ := (mem_Ak_iff_exists_pairs γ).1 (by rw [h2]; trivial)
+  choose a hca1 hca2 using fun i => crt_Gamma1 hq₁ hq₂ hcop (a₁ i) (a₂ i)
+  choose b hcb1 hcb2 using fun i => crt_Gamma2 hq₁ hq₂ hcop (b₁ i) (b₂ i)
+  rw [mem_Ak_iff_exists_pairs]
+  refine ⟨a, b, ?_⟩
+  have h1' : reduceMod q₁ γ.1 = reduceMod q₁ (prodOfPairs a b).1 :=
+    hred₁.trans (reduceMod_prodOfPairs_congr a₁ a b₁ b (fun i => (hca1 i).symm) (fun i => (hcb1 i).symm))
+  have h2' : reduceMod q₂ γ.1 = reduceMod q₂ (prodOfPairs a b).1 :=
+    hred₂.trans (reduceMod_prodOfPairs_congr a₂ a b₂ b (fun i => (hca2 i).symm) (fun i => (hcb2 i).symm))
+  rw [reduceMod_eq_iff] at h1' h2' ⊢
+  intro i j
+  rw [Nat.cast_mul]
+  exact ⟨(isCoprime_natCast hcop).mul_dvd (h1' i j).1 (h2' i j).1,
+    (isCoprime_natCast hcop).mul_dvd (h1' i j).2 (h2' i j).2⟩
+
+end ProductSetAndLiftHelpers
+
+section LemmaA4Ge5Helpers
+
+private noncomputable def redMat (q : ℕ) :
+    Matrix (Fin 2) (Fin 2) GaussianInt →+*
+      Matrix (Fin 2) (Fin 2) (GaussianInt ⧸ Ideal.span {(q : GaussianInt)}) :=
+  (Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)})).mapMatrix
+
+private theorem redMat_apply (q : ℕ) (M : Matrix (Fin 2) (Fin 2) GaussianInt) (i j : Fin 2) :
+    redMat q M i j = Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) (M i j) := rfl
+
+private theorem reduceMod_eq_iff_redMat (q : ℕ) (g h : SL(2, GaussianInt)) :
+    reduceMod q g = reduceMod q h ↔
+      redMat q (g : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat q (h : Matrix (Fin 2) (Fin 2) GaussianInt) := by
+  constructor
+  · intro heq
+    apply Matrix.ext; intro i j
+    have hij := congrFun (congrFun (congrArg Subtype.val heq) i) j
+    exact hij
+  · intro heq
+    apply Subtype.ext
+    apply Matrix.ext; intro i j
+    exact congrFun (congrFun heq i) j
+
+private theorem redMat_eq_iff (q : ℕ) (M N : Matrix (Fin 2) (Fin 2) GaussianInt) :
+    redMat q M = redMat q N ↔
+      ∀ i j, (q : ℤ) ∣ ((M i j).re - (N i j).re) ∧ (q : ℤ) ∣ ((M i j).im - (N i j).im) := by
+  constructor
+  · intro heq i j
+    exact (mk_span_eq_iff q (M i j) (N i j)).1 (congrFun (congrFun heq i) j)
+  · intro hdiv
+    apply Matrix.ext; intro i j
+    exact (mk_span_eq_iff q (M i j) (N i j)).2 (hdiv i j)
+
+private def lowTriMat (z : GaussianInt) : Matrix (Fin 2) (Fin 2) GaussianInt := !![1, 0; z, 1]
+private def upTriMat (z : GaussianInt) : Matrix (Fin 2) (Fin 2) GaussianInt := !![1, z; 0, 1]
+
+private theorem exists_mod_inv {a : ℤ} {q : ℕ} (hcop : Nat.Coprime a.natAbs q) :
+    ∃ b : ℤ, (q : ℤ) ∣ (a * b - 1) := by
+  have hbez := Int.gcd_eq_gcd_ab a (q : ℤ)
+  have hgcd : Int.gcd a (q : ℤ) = 1 := by
+    change Nat.gcd a.natAbs (q : ℤ).natAbs = 1
+    simpa using hcop
+  rw [hgcd] at hbez
+  refine ⟨a.gcdA (q : ℤ), ⟨-(a.gcdB (q : ℤ)), ?_⟩⟩
+  push_cast at hbez
+  linarith
+
+private theorem exists_lowTri_step_ge5 {p m : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (_hm : 0 < m)
+    {inv2 a : ℤ} (hinv2 : ((p ^ m : ℕ) : ℤ) ∣ (2 * inv2 - 1))
+    (ha : Nat.Coprime a.natAbs p) :
+    ∃ g : GammaBar, QuotientGroup.mk' (GammaBarCong (p ^ m)) g ∈ Ak 3 (p ^ m) ∧
+      redMat (p ^ m) (g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat (p ^ m) (lowTriMat ⟨0, -3 * inv2 * a ^ 2⟩) := by
+  set q := p ^ m
+  have hq_pos : 0 < q := pow_pos hp.pos m
+  have hcop2p : Nat.Coprime 2 p := by
+    rw [Nat.coprime_two_left]
+    exact hp.odd_of_ne_two (by omega)
+  have h4q : Nat.Coprime 4 q := by
+    have h4p : Nat.Coprime 4 p := by
+      simpa [show (2 : ℕ) ^ 2 = 4 by norm_num] using hcop2p.pow_left 2
+    exact h4p.pow_right m
+  have haq : Nat.Coprime a.natAbs q := ha.pow_right m
+  obtain ⟨inva, hinva⟩ := exists_mod_inv haq
+  set inv8 : ℤ := inv2 ^ 3
+  have hdet0 : (q : ℤ) ∣ ((inva * inv2) * (2 * a) - 0 * (-a * inv8) - 1) := by
+    obtain ⟨k2, hk2⟩ := hinv2
+    obtain ⟨ka, hka⟩ := hinva
+    refine ⟨a * inva * k2 + ka, ?_⟩
+    linear_combination (a * inva) * hk2 + hka
+  have hdet1 : (q : ℤ) ∣ (1 * 1 - 0 * inv8 - 1) := by simp
+  have hdet2 : (q : ℤ) ∣ (a * inva - 0 * 0 - 1) := by simpa using hinva
+  obtain ⟨g₀, hg₀, h0_00, h0_01, h0_10, h0_11⟩ :=
+    exists_mem_Gamma1_of_det_mod_odd q hq_pos h4q (inva * inv2) 0 (-a * inv8) (2 * a) hdet0
+  obtain ⟨g₁, hg₁, h1_00, h1_01, h1_10, h1_11⟩ :=
+    exists_mem_Gamma1_of_det_mod_odd q hq_pos h4q 1 0 inv8 1 hdet1
+  obtain ⟨g₂, hg₂, h2_00, h2_01, h2_10, h2_11⟩ :=
+    exists_mem_Gamma1_of_det_mod_odd q hq_pos h4q a 0 0 inva hdet2
+  have hg3_G2 : gamma3 ∈ Gamma2 := Subgroup.subset_closure (by simp [S2set])
+  let b0 : Gamma2 := ⟨gamma3 ^ 2, Gamma2.pow_mem hg3_G2 2⟩
+  let b1 : Gamma2 := ⟨gamma3⁻¹, Gamma2.inv_mem hg3_G2⟩
+  let b2 : Gamma2 := ⟨1, Gamma2.one_mem⟩
+  let aVec : Fin 3 → Gamma1 := ![⟨g₀, hg₀⟩, ⟨g₁, hg₁⟩, ⟨g₂, hg₂⟩]
+  let bVec : Fin 3 → Gamma2 := ![b0, b1, b2]
+  refine ⟨prodOfPairs aVec bVec, (mem_Ak_iff_exists_pairs _).2 ⟨aVec, bVec, rfl⟩, ?_⟩
+  have hprod_val : ((prodOfPairs aVec bVec).1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      (g₀ : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        (gamma3 ^ 2 : SL(2, GaussianInt)) *
+        (g₁ : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        (gamma3⁻¹ : SL(2, GaussianInt)) *
+        (g₂ : Matrix (Fin 2) (Fin 2) GaussianInt) := by
+    simp [prodOfPairs, aVec, bVec, b0, b1, b2, List.ofFn_succ, mul_assoc]
+  rw [hprod_val, map_mul, map_mul, map_mul, map_mul]
+  let R := GaussianInt ⧸ Ideal.span {(q : GaussianInt)}
+  let mkR : GaussianInt →+* R := Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)})
+  let u2 : R := mkR ⟨inv2, 0⟩
+  let ua : R := mkR ⟨a, 0⟩
+  let uai : R := mkR ⟨inva, 0⟩
+  let I : R := mkR ⟨0, 1⟩
+  have h2u2 : (2 : R) * u2 = 1 := by
+    have hmk : mkR (2 * ⟨inv2, 0⟩) = mkR 1 := by
+      rw [mk_span_eq_iff]
+      refine ⟨?_, by simp⟩
+      simpa [Zsqrtd.re_mul] using hinv2
+    simpa [u2, map_mul, map_one, map_ofNat] using hmk
+  have hauai : ua * uai = 1 := by
+    have hmk : mkR (⟨a, 0⟩ * ⟨inva, 0⟩) = mkR 1 := by
+      rw [mk_span_eq_iff]
+      refine ⟨?_, by simp⟩
+      simpa [Zsqrtd.re_mul] using hinva
+    simpa [ua, uai, map_mul, map_one] using hmk
+  have hI2 : I * I = -1 := by
+    have : (⟨0, 1⟩ : GaussianInt) * ⟨0, 1⟩ = -1 := by decide
+    simpa [I, ← map_mul] using congrArg mkR this
+  have hrm0 : redMat q (g₀ : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![uai * u2, 0; -ua * u2 ^ 3, 2 * ua] := by
+    have him := ((mem_Gamma1_iff g₀).1 hg₀).1
+    apply Matrix.ext; intro i j
+    rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · change mkR _ = mkR (⟨inva, 0⟩ * ⟨inv2, 0⟩)
+      rw [mk_span_eq_iff]; exact ⟨by simpa [Zsqrtd.re_mul] using h0_00, by simp [him]⟩
+    · change mkR _ = mkR 0
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h0_01, by simp [him]⟩
+    · have hrhs : -ua * u2 ^ 3 = mkR (-((⟨a, 0⟩ : GaussianInt) * (⟨inv2, 0⟩ : GaussianInt) ^ 3)) := by
+        simp [ua, u2, map_neg, map_mul, map_pow]
+      rw [hrhs, mk_span_eq_iff]
+      have hre : (-((⟨a, 0⟩ : GaussianInt) * (⟨inv2, 0⟩ : GaussianInt) ^ 3)).re = -a * inv8 := by
+        simp [pow_three, inv8, Zsqrtd.re_mul]
+      have him0 : (-((⟨a, 0⟩ : GaussianInt) * (⟨inv2, 0⟩ : GaussianInt) ^ 3)).im = 0 := by
+        simp [pow_three, Zsqrtd.im_mul]
+      exact ⟨by rw [hre]; exact h0_10, by rw [him0, him]; simp⟩
+    · have hrhs : 2 * ua = mkR (2 * ⟨a, 0⟩) := by simp [ua, map_mul, map_ofNat]
+      rw [hrhs, mk_span_eq_iff]; exact ⟨by simpa [Zsqrtd.re_mul] using h0_11, by simp [him]⟩
+  have hrm1 : redMat q (g₁ : Matrix (Fin 2) (Fin 2) GaussianInt) = !![1, 0; u2 ^ 3, 1] := by
+    have him := ((mem_Gamma1_iff g₁).1 hg₁).1
+    apply Matrix.ext; intro i j
+    rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · change mkR _ = mkR 1
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h1_00, by simp [him]⟩
+    · change mkR _ = mkR 0
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h1_01, by simp [him]⟩
+    · have hrhs : u2 ^ 3 = mkR ((⟨inv2, 0⟩ : GaussianInt) ^ 3) := by simp [u2, map_pow]
+      rw [hrhs, mk_span_eq_iff]
+      have hre : ((⟨inv2, 0⟩ : GaussianInt) ^ 3).re = inv8 := by
+        simp [pow_three, inv8, Zsqrtd.re_mul]
+      have him0 : ((⟨inv2, 0⟩ : GaussianInt) ^ 3).im = 0 := by
+        simp [pow_three, Zsqrtd.im_mul]
+      exact ⟨by rw [hre]; exact h1_10, by rw [him0, him]; simp⟩
+    · change mkR _ = mkR 1
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h1_11, by simp [him]⟩
+  have hrm2 : redMat q (g₂ : Matrix (Fin 2) (Fin 2) GaussianInt) = !![ua, 0; 0, uai] := by
+    have him := ((mem_Gamma1_iff g₂).1 hg₂).1
+    apply Matrix.ext; intro i j
+    rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · change mkR _ = mkR ⟨a, 0⟩
+      rw [mk_span_eq_iff]; exact ⟨h2_00, by simp [him]⟩
+    · change mkR _ = mkR 0
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h2_01, by simp [him]⟩
+    · change mkR _ = mkR 0
+      rw [mk_span_eq_iff]; exact ⟨by simpa using h2_10, by simp [him]⟩
+    · change mkR _ = mkR ⟨inva, 0⟩
+      rw [mk_span_eq_iff]; exact ⟨h2_11, by simp [him]⟩
+  have hg3sq_val : ((gamma3 ^ 2 : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![⟨1, 4⟩, 8; 2, ⟨1, -4⟩] := by decide
+  have hg3inv_val : ((gamma3⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![⟨1, -2⟩, -4; -1, ⟨1, 2⟩] := by decide
+  have hrm_g3sq : redMat q ((gamma3 ^ 2 : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![1 + 4 * I, 8; 2, 1 - 4 * I] := by
+    rw [hg3sq_val]
+    apply Matrix.ext; intro i j; rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · have : (1 + 4 * I : R) = mkR (1 + 4 * ⟨0, 1⟩) := by simp [I, map_add, map_mul, map_ofNat]
+      rw [this]; congr 1
+    · exact map_ofNat _ 8
+    · exact map_ofNat _ 2
+    · have : (1 - 4 * I : R) = mkR (1 - 4 * ⟨0, 1⟩) := by simp [I, map_sub, map_mul, map_ofNat]
+      rw [this]; congr 1
+  have hrm_g3inv : redMat q ((gamma3⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![1 - 2 * I, -4; -1, 1 + 2 * I] := by
+    rw [hg3inv_val]
+    apply Matrix.ext; intro i j; rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · have : (1 - 2 * I : R) = mkR (1 - 2 * ⟨0, 1⟩) := by simp [I, map_sub, map_mul, map_ofNat]
+      rw [this]; congr 1
+    · rw [map_neg, map_ofNat]
+    · simp
+    · have : (1 + 2 * I : R) = mkR (1 + 2 * ⟨0, 1⟩) := by simp [I, map_add, map_mul, map_ofNat]
+      rw [this]; congr 1
+  have hrm_tgt : redMat q (lowTriMat ⟨0, -3 * inv2 * a ^ 2⟩) =
+      !![1, 0; -3 * I * u2 * ua ^ 2, 1] := by
+    apply Matrix.ext; intro i j; rw [redMat_apply]
+    fin_cases i <;> fin_cases j <;> simp only [lowTriMat, Fin.zero_eta, Fin.mk_one, Matrix.of_apply,
+      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]
+    · simp
+    · simp
+    · have hrhs : (-3 * I * u2 * ua ^ 2 : R) =
+          mkR (-3 * ⟨0, 1⟩ * ⟨inv2, 0⟩ * (⟨a, 0⟩ : GaussianInt) ^ 2) := by
+        simp [I, u2, ua, map_neg, map_mul, map_pow, map_ofNat]
+      rw [hrhs]; congr 1; ext <;> simp [pow_two, Zsqrtd.re_mul, Zsqrtd.im_mul]
+    · simp
+  rw [hrm0, hrm_g3sq, hrm1, hrm_g3inv, hrm2, hrm_tgt]
+  have h8u : (8 : R) * u2 ^ 3 = 1 := by
+    calc (8 : R) * u2 ^ 3 = (2 * u2) ^ 3 := by ring
+      _ = 1 ^ 3 := by rw [h2u2]
+      _ = 1 := one_pow 3
+  have h4u : (4 : R) * u2 ^ 3 = u2 := by
+    calc (4 : R) * u2 ^ 3 = (2 * u2) ^ 2 * u2 := by ring
+      _ = 1 ^ 2 * u2 := by rw [h2u2]
+      _ = u2 := by ring
+  have hmid : (!![1 + 4 * I, (8 : R); 2, 1 - 4 * I] : Matrix (Fin 2) (Fin 2) R) *
+      !![1, 0; u2 ^ 3, 1] * !![1 - 2 * I, -4; -1, 1 + 2 * I] =
+      !![2, 0; (1 - 6 * I) * u2 ^ 3, u2] := by
+    apply Matrix.ext; intro i j
+    fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two]
+    · linear_combination (1 - 2 * I) * h8u - 8 * hI2
+    · linear_combination -4 * h8u
+    · linear_combination -h8u + 8 * u2 ^ 3 * hI2
+    · linear_combination -8 * hI2 - (1 - 2 * I) * h8u + h4u
+  calc (!![uai * u2, 0; -ua * u2 ^ 3, 2 * ua] : Matrix (Fin 2) (Fin 2) R) *
+        !![1 + 4 * I, 8; 2, 1 - 4 * I] * !![1, 0; u2 ^ 3, 1] *
+        !![1 - 2 * I, -4; -1, 1 + 2 * I] * !![ua, 0; 0, uai]
+      = !![uai * u2, 0; -ua * u2 ^ 3, 2 * ua] *
+          (!![1 + 4 * I, 8; 2, 1 - 4 * I] * !![1, 0; u2 ^ 3, 1] *
+            !![1 - 2 * I, -4; -1, 1 + 2 * I]) * !![ua, 0; 0, uai] := by
+        simp only [Matrix.mul_assoc]
+    _ = !![uai * u2, 0; -ua * u2 ^ 3, 2 * ua] * !![2, 0; (1 - 6 * I) * u2 ^ 3, u2] *
+          !![ua, 0; 0, uai] := by rw [hmid]
+    _ = !![1, 0; -3 * I * u2 * ua ^ 2, 1] := by
+        apply Matrix.ext; intro i j
+        fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two]
+        · linear_combination (ua * uai) * h2u2 + hauai
+        · linear_combination -3 * I * ua ^ 2 * h4u
+        · linear_combination (ua * uai) * h2u2 + hauai
+
+private theorem zmod_mul_eq_zero {p : ℕ} (hp : p.Prime) {a b : ZMod p} (h : a * b = 0) :
+    a = 0 ∨ b = 0 := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  have hval : ((a.val * b.val : ℕ) : ZMod p) = 0 := by
+    rw [Nat.cast_mul, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val]; exact h
+  have hdvd : p ∣ a.val * b.val := (ZMod.natCast_eq_zero_iff _ p).1 hval
+  rcases hp.dvd_mul.mp hdvd with ha | hb
+  · left; rw [← ZMod.natCast_zmod_val a, (ZMod.natCast_eq_zero_iff _ p).2 ha]
+  · right; rw [← ZMod.natCast_zmod_val b, (ZMod.natCast_eq_zero_iff _ p).2 hb]
+
+private theorem exists_sum_unit_squares_mod_prime {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p)
+    (x : ZMod p) :
+    ∃ (k : ℕ) (a : Fin k → ZMod p), 1 ≤ k ∧ k ≤ 3 ∧ (∀ i, a i ≠ 0) ∧
+      (∑ i, (a i) ^ 2) = x := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  have hp_odd : Odd p := hp.odd_of_ne_two (by omega)
+  let sq : Finset (ZMod p) := Finset.univ.image (fun t : ZMod p => t ^ 2)
+  have hsq_card : (p + 1) / 2 ≤ sq.card := by
+    let f : Fin ((p + 1) / 2) → ZMod p := fun i => (i.val : ZMod p) ^ 2
+    have hfinj : Function.Injective f := by
+      intro i j hij
+      dsimp only [f] at hij
+      have hfac : ((i.val : ZMod p) - (j.val : ZMod p)) *
+          ((i.val : ZMod p) + (j.val : ZMod p)) = 0 := by linear_combination hij
+      rcases zmod_mul_eq_zero hp hfac with hsub | hadd
+      · have hcast : ((i.val : ℕ) : ZMod p) = ((j.val : ℕ) : ZMod p) := sub_eq_zero.mp hsub
+        have hmod : i.val % p = j.val % p := (ZMod.natCast_eq_natCast_iff' i.val j.val p).1 hcast
+        exact Fin.ext (by
+          rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at hmod
+          exact hmod)
+      · have hcast : (((i.val + j.val : ℕ) : ZMod p)) = 0 := by push_cast; exact hadd
+        have hdvd : p ∣ (i.val + j.val) := (ZMod.natCast_eq_zero_iff (i.val + j.val) p).1 hcast
+        have hlt : i.val + j.val < p := by omega
+        have h0 : i.val + j.val = 0 := Nat.eq_zero_of_dvd_of_lt hdvd hlt
+        exact Fin.ext (by omega)
+    have hsub : (Finset.univ.image f) ⊆ sq := by
+      intro y hy
+      obtain ⟨i, _, rfl⟩ := Finset.mem_image.1 hy
+      exact Finset.mem_image.2 ⟨(i.val : ZMod p), Finset.mem_univ _, rfl⟩
+    calc (p + 1) / 2 = Fintype.card (Fin ((p + 1) / 2)) := (Fintype.card_fin _).symm
+      _ = (Finset.univ.image f).card := (Finset.card_image_of_injective _ hfinj).symm
+      _ ≤ sq.card := Finset.card_le_card hsub
+  have htwo_sq : ∀ y : ZMod p, ∃ u v : ZMod p, u ^ 2 + v ^ 2 = y := by
+    intro y
+    let sq' : Finset (ZMod p) := sq.image (fun s => y - s)
+    have hsq'_card : sq'.card = sq.card :=
+      Finset.card_image_of_injective sq (fun a b hab => by linear_combination -hab)
+    have hnotdisj : ¬ Disjoint sq sq' := by
+      intro hdisj
+      have hcard_u : (sq ∪ sq').card = sq.card + sq'.card := Finset.card_union_of_disjoint hdisj
+      have hle : (sq ∪ sq').card ≤ Fintype.card (ZMod p) := Finset.card_le_univ _
+      rw [ZMod.card p] at hle
+      obtain ⟨m, hm⟩ := hp_odd
+      omega
+    rw [Finset.not_disjoint_iff] at hnotdisj
+    obtain ⟨s, hs1, hs2⟩ := hnotdisj
+    obtain ⟨u, _, rfl⟩ := Finset.mem_image.1 hs1
+    obtain ⟨t, ht, hts⟩ := Finset.mem_image.1 hs2
+    obtain ⟨v, _, rfl⟩ := Finset.mem_image.1 ht
+    exact ⟨u, v, by linear_combination -hts⟩
+  have h1ne4 : (1 : ZMod p) ^ 2 ≠ (2 : ZMod p) ^ 2 := by
+    intro h
+    have h3 : ((3 : ℕ) : ZMod p) = 0 := by
+      push_cast
+      linear_combination -h
+    have hdvd : p ∣ 3 := (ZMod.natCast_eq_zero_iff 3 p).1 h3
+    have hle : p ≤ 3 := Nat.le_of_dvd (by norm_num) hdvd
+    omega
+  have hc_ex : ∃ c : ZMod p, c ≠ 0 ∧ x - c ^ 2 ≠ 0 := by
+    by_cases hx1 : x = (1 : ZMod p) ^ 2
+    · refine ⟨2, ?_, ?_⟩
+      · intro h2
+        have hdvd : p ∣ 2 := (ZMod.natCast_eq_zero_iff 2 p).1 (by simpa using h2)
+        have hle : p ≤ 2 := Nat.le_of_dvd (by norm_num) hdvd
+        omega
+      · intro h0
+        apply h1ne4
+        linear_combination -hx1 + h0
+    · exact ⟨1, fun h1 => hp.not_dvd_one ((ZMod.natCast_eq_zero_iff 1 p).1 (by simpa using h1)),
+        sub_ne_zero.mpr hx1⟩
+  obtain ⟨c, hc0, hxc⟩ := hc_ex
+  obtain ⟨u, v, huv⟩ := htwo_sq (x - c ^ 2)
+  by_cases hu : u = 0
+  · have hv : v ≠ 0 := by
+      intro hv0; apply hxc; rw [← huv, hu, hv0]; ring
+    refine ⟨2, ![c, v], by omega, by omega, fun i => by fin_cases i <;> assumption, ?_⟩
+    simp [Fin.sum_univ_two]
+    rw [hu] at huv; linear_combination huv
+  · by_cases hv : v = 0
+    · refine ⟨2, ![c, u], by omega, by omega, fun i => by fin_cases i <;> assumption, ?_⟩
+      simp [Fin.sum_univ_two]
+      rw [hv] at huv; linear_combination huv
+    · refine ⟨3, ![c, u, v], by omega, by omega, fun i => by fin_cases i <;> assumption, ?_⟩
+      simp [Fin.sum_univ_three]
+      linear_combination huv
+
+private theorem hensel_lift_sq {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    ∀ (m : ℕ), 0 < m → ∀ (c y₀ : ℤ), Nat.Coprime y₀.natAbs p → (p : ℤ) ∣ (c - y₀ ^ 2) →
+      ∃ y : ℤ, Nat.Coprime y.natAbs p ∧ ((p ^ m : ℕ) : ℤ) ∣ (c - y ^ 2)
+  | 0, hm, _, _, _, _ => by omega
+  | 1, _, c, y₀, hy, hdiv => ⟨y₀, hy, by simpa using hdiv⟩
+  | m + 2, _, c, y₀, hy, hdiv => by
+    obtain ⟨y, hy_cop, hpm⟩ := hensel_lift_sq hp hp2 (m + 1) (by omega) c y₀ hy hdiv
+    obtain ⟨u, hu⟩ := hpm
+    have hcop2y : Nat.Coprime (2 * y).natAbs p := by
+      have h2p : Nat.Coprime 2 p := by
+        rw [Nat.coprime_two_left]; exact hp.odd_of_ne_two hp2
+      rw [Int.natAbs_mul]
+      exact h2p.mul_left hy_cop
+    obtain ⟨inv2y, hinv⟩ := exists_mod_inv hcop2y
+    let v : ℤ := inv2y * u
+    have hv : (p : ℤ) ∣ (2 * y * v - u) := by
+      obtain ⟨k, hk⟩ := hinv
+      refine ⟨u * k, ?_⟩
+      dsimp only [v]; linear_combination u * hk
+    let y' : ℤ := y + ((p ^ (m + 1) : ℕ) : ℤ) * v
+    have hy'_cop : Nat.Coprime y'.natAbs p := by
+      rw [Nat.coprime_comm, hp.coprime_iff_not_dvd]
+      intro hp_dvd
+      have hpdvdZ : (p : ℤ) ∣ y' := Int.natCast_dvd.mpr hp_dvd
+      have hpm_dvd : (p : ℤ) ∣ ((p ^ (m + 1) : ℕ) : ℤ) * v := by
+        refine dvd_mul_of_dvd_left ?_ v
+        exact Int.natCast_dvd_natCast.mpr (dvd_pow_self p (by omega))
+      have hy_dvd : (p : ℤ) ∣ y := by
+        have : y = y' - ((p ^ (m + 1) : ℕ) : ℤ) * v := by dsimp only [y']; ring
+        exact this ▸ dvd_sub hpdvdZ hpm_dvd
+      have hy_nat : p ∣ y.natAbs := Int.natCast_dvd.mp hy_dvd
+      exact (hp.coprime_iff_not_dvd.mp hy_cop.symm) hy_nat
+    refine ⟨y', hy'_cop, ?_⟩
+    obtain ⟨w, hw⟩ := hv
+    have hpow : ((p ^ (m + 2) : ℕ) : ℤ) ∣ ((p ^ (m + 1) : ℕ) : ℤ) ^ 2 := by
+      have hle : m + 2 ≤ 2 * (m + 1) := by omega
+      have : p ^ (m + 2) ∣ p ^ (2 * (m + 1)) := Nat.pow_dvd_pow p hle
+      have hcast : ((p ^ (2 * (m + 1)) : ℕ) : ℤ) = ((p ^ (m + 1) : ℕ) : ℤ) ^ 2 := by
+        push_cast; rw [pow_mul']
+      rw [← hcast]
+      exact Int.natCast_dvd_natCast.mpr this
+    obtain ⟨r, hr⟩ := hpow
+    refine ⟨-w - r * v ^ 2, ?_⟩
+    dsimp only [y']
+    have hpm2 : ((p ^ (m + 2) : ℕ) : ℤ) = ((p ^ (m + 1) : ℕ) : ℤ) * (p : ℤ) := by
+      rw [pow_succ]; push_cast; ring
+    linear_combination hu - ((p ^ (m + 1) : ℕ) : ℤ) * hw - v ^ 2 * hr + w * hpm2
+
+private theorem exists_sum_unit_squares_mod_pow {p m : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p)
+    (hm : 0 < m) (x : ℤ) :
+    ∃ (k : ℕ) (a : Fin k → ℤ), k ≤ 3 ∧ (∀ i, Nat.Coprime (a i).natAbs p) ∧
+      ((p ^ m : ℕ) : ℤ) ∣ (x - ∑ i, (a i) ^ 2) := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  obtain ⟨k, az, hk1, hk3, hne, hsum⟩ :=
+    exists_sum_unit_squares_mod_prime hp hp5 (x : ZMod p)
+  let a0 : Fin k → ℤ := fun i => ((az i).val : ℤ)
+  have ha0_cop : ∀ i, Nat.Coprime (a0 i).natAbs p := fun i => by
+    rw [Nat.coprime_comm, hp.coprime_iff_not_dvd]
+    intro hdvd
+    have hval : p ∣ (az i).val := by
+      dsimp only [a0] at hdvd
+      rwa [Int.natAbs_natCast] at hdvd
+    have hz : az i = 0 := by
+      have hlt : (az i).val < p := ZMod.val_lt (az i)
+      have h0 : (az i).val = 0 := Nat.eq_zero_of_dvd_of_lt hval hlt
+      exact (ZMod.val_eq_zero (az i)).1 h0
+    exact hne i hz
+  let i0 : Fin k := ⟨0, by omega⟩
+  let rest : ℤ := ∑ i ∈ Finset.univ.erase i0, (a0 i) ^ 2
+  have hmodp : (p : ℤ) ∣ ((x - rest) - (a0 i0) ^ 2) := by
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    have hsplit : (a0 i0) ^ 2 + rest = ∑ i : Fin k, (a0 i) ^ 2 := by
+      dsimp only [rest]
+      exact Finset.add_sum_erase Finset.univ (fun i => (a0 i) ^ 2) (Finset.mem_univ i0)
+    have hsub : (x - rest) - (a0 i0) ^ 2 = x - ∑ i : Fin k, (a0 i) ^ 2 := by linarith
+    rw [hsub]
+    push_cast
+    have hcast : ∀ i : Fin k, ((a0 i : ℤ) : ZMod p) = az i := fun i => by
+      dsimp only [a0]; simp
+    simp only [hcast, hsum, sub_self]
+  obtain ⟨y, hy_cop, hy_mod⟩ :=
+    hensel_lift_sq hp (by omega) m hm (x - rest) (a0 i0) (ha0_cop i0) hmodp
+  let a : Fin k → ℤ := Function.update a0 i0 y
+  refine ⟨k, a, hk3, fun i => ?_, ?_⟩
+  · by_cases hi : i = i0
+    · subst hi; simpa [a] using hy_cop
+    · simpa [a, hi] using ha0_cop i
+  · have hsum_a : ∑ i : Fin k, (a i) ^ 2 = y ^ 2 + rest := by
+      rw [← Finset.add_sum_erase Finset.univ (fun i => (a i) ^ 2) (Finset.mem_univ i0)]
+      have h0 : a i0 = y := Function.update_self i0 y a0
+      have hrest : ∑ i ∈ Finset.univ.erase i0, (a i) ^ 2 = rest :=
+        Finset.sum_congr rfl fun i hi => by
+          dsimp only [a]; rw [Function.update_of_ne (Finset.mem_erase.1 hi).1]
+      rw [h0, hrest]
+    have heq : x - ∑ i : Fin k, (a i) ^ 2 = (x - rest) - y ^ 2 := by rw [hsum_a]; ring
+    rw [heq]; exact hy_mod
+
+private theorem exists_lowTri_Ak9_ge5 {p m : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hm : 0 < m)
+    (z : GaussianInt) :
+    ∃ g : GammaBar, QuotientGroup.mk' (GammaBarCong (p ^ m)) g ∈ Ak 9 (p ^ m) ∧
+      redMat (p ^ m) (g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat (p ^ m) (lowTriMat z) := by
+  set q := p ^ m
+  have hcop2 : Nat.Coprime (2 : ℤ).natAbs q := by
+    have : Nat.Coprime 2 p := by rw [Nat.coprime_two_left]; exact hp.odd_of_ne_two (by omega)
+    exact this.pow_right m
+  have hcop3 : Nat.Coprime (3 : ℤ).natAbs q := by
+    have h3p : Nat.Coprime 3 p := by
+      rw [Nat.coprime_comm, hp.coprime_iff_not_dvd]
+      intro h; have := Nat.le_of_dvd (by norm_num) h; omega
+    exact h3p.pow_right m
+  obtain ⟨inv2, hinv2⟩ := exists_mod_inv hcop2
+  obtain ⟨inv3, hinv3⟩ := exists_mod_inv hcop3
+  obtain ⟨k, a, hk3, ha_cop, hsum⟩ := exists_sum_unit_squares_mod_pow hp hp5 hm (-2 * inv3 * z.im)
+  have hstep : ∀ i : Fin k, ∃ g : GammaBar,
+      QuotientGroup.mk' (GammaBarCong q) g ∈ Ak 3 q ∧
+      redMat q (g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat q (lowTriMat ⟨0, -3 * inv2 * (a i) ^ 2⟩) := fun i =>
+    exists_lowTri_step_ge5 hp hp5 hm hinv2 (ha_cop i)
+  choose gs hgs_ak hgs_mat using hstep
+  have hprod_low : ∀ (n : ℕ) (f : Fin n → GammaBar) (t : Fin n → ℤ),
+      (∀ i, QuotientGroup.mk' (GammaBarCong q) (f i) ∈ Ak 3 q) →
+      (∀ i, redMat q ((f i).1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat q (lowTriMat ⟨0, t i⟩)) →
+      ∃ w : GammaBar, QuotientGroup.mk' (GammaBarCong q) w ∈ Ak (3 * n) q ∧
+        redMat q (w.1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+          redMat q (lowTriMat ⟨0, ∑ i, t i⟩) := by
+    intro n
+    induction n with
+    | zero =>
+      intro f t _ _
+      refine ⟨1, one_mem_Ak 0 q, ?_⟩
+      congr 1
+      apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+        simp [lowTriMat]
+      decide
+    | succ n ih =>
+      intro f t hfak hfmat
+      obtain ⟨w, hwak, hwmat⟩ := ih (fun i => f i.castSucc) (fun i => t i.castSucc)
+        (fun i => hfak i.castSucc) (fun i => hfmat i.castSucc)
+      refine ⟨w * f (Fin.last n), ?_, ?_⟩
+      · rw [map_mul, show 3 * (n + 1) = 3 * n + 3 by omega]
+        exact Ak_mul_mem hwak (hfak (Fin.last n))
+      · rw [Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul, map_mul, hwmat,
+          hfmat (Fin.last n), ← map_mul]
+        congr 1
+        apply Matrix.ext; intro i j
+        fin_cases i <;> fin_cases j <;>
+          simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_castSucc]
+  obtain ⟨w, hwak, hwmat⟩ := hprod_low k gs (fun i => -3 * inv2 * (a i) ^ 2) hgs_ak hgs_mat
+  have hw9 : QuotientGroup.mk' (GammaBarCong q) w ∈ Ak 9 q :=
+    Ak_mono (by omega : 3 * k ≤ 9) hwak
+  have hsum_eq : (q : ℤ) ∣ ((∑ i : Fin k, -3 * inv2 * (a i) ^ 2) - z.im) := by
+    rw [← Finset.mul_sum]
+    obtain ⟨k2, hk2⟩ := hinv2
+    obtain ⟨k3, hk3'⟩ := hinv3
+    obtain ⟨ks, hks⟩ := hsum
+    refine ⟨3 * inv2 * ks + z.im * (3 * inv3 * k2 + k3), ?_⟩
+    linear_combination 3 * inv2 * hks + z.im * (3 * inv3 * hk2 + hk3')
+  have hgamma2_G1 : gamma2 ∈ Gamma1 := Subgroup.subset_closure (by simp [S1set])
+  let g_re : Gamma1 := ⟨gamma2 ^ z.re, Gamma1.zpow_mem hgamma2_G1 z.re⟩
+  let g_re_bar : GammaBar := ⟨g_re.1, Gamma1_le_GammaBar g_re.2⟩
+  refine ⟨g_re_bar * w, ?_, ?_⟩
+  · rw [map_mul]
+    exact Gamma1Quot_mul_Ak_mem (by norm_num)
+      ((mem_quotImage_iff Gamma1 q _).2 ⟨g_re_bar, g_re.2, rfl⟩) hw9
+  · have hg2pow : ∀ r : ℤ,
+        ((gamma2 ^ r : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+          lowTriMat ⟨r, 0⟩ := by
+      intro r
+      have hg2_inv : ((gamma2⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+          !![1, 0; -1, 1] := by decide
+      refine Int.induction_on r ?_ ?_ ?_
+      · apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> decide
+      · intro n ih
+        rw [zpow_add_one, Matrix.SpecialLinearGroup.coe_mul, ih]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [gamma2, lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp
+      · intro n ih
+        rw [zpow_sub_one, Matrix.SpecialLinearGroup.coe_mul, ih, hg2_inv]
+        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+          simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+        ext <;> simp; ring
+    rw [Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul, map_mul, hwmat, ← map_mul]
+    change redMat q (((gamma2 ^ z.re : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        lowTriMat ⟨0, ∑ i, -3 * inv2 * (a i) ^ 2⟩) = redMat q (lowTriMat z)
+    rw [hg2pow z.re, redMat_eq_iff]
+    intro i j
+    fin_cases i <;> fin_cases j
+    · simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+    · simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+    · simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+      simpa [Finset.sum_neg_distrib, neg_mul] using hsum_eq
+    · simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+
+private theorem exists_upTri_Ak10_ge5 {p m : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hm : 0 < m)
+    (z : GaussianInt) :
+    ∃ g : GammaBar, QuotientGroup.mk' (GammaBarCong (p ^ m)) g ∈ Ak 10 (p ^ m) ∧
+      redMat (p ^ m) (g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat (p ^ m) (upTriMat z) := by
+  set q := p ^ m
+  have hq_pos : 0 < q := pow_pos hp.pos m
+  have h4q : Nat.Coprime 4 q := by
+    have h2p : Nat.Coprime 2 p := by rw [Nat.coprime_two_left]; exact hp.odd_of_ne_two (by omega)
+    exact (by simpa [show (2 : ℕ) ^ 2 = 4 by norm_num] using h2p.pow_left 2 :
+      Nat.Coprime 4 p).pow_right m
+  obtain ⟨w, hw, hw00, hw01, hw10, hw11⟩ :=
+    exists_mem_Gamma1_of_det_mod_odd q hq_pos h4q 0 (-1) 1 0 (by simp)
+  obtain ⟨l, hl_ak, hl_mat⟩ := exists_lowTri_Ak9_ge5 hp hp5 hm (-z)
+  let wBar : GammaBar := ⟨w, Gamma1_le_GammaBar hw⟩
+  let winvBar : GammaBar := ⟨w⁻¹, Gamma1_le_GammaBar (Gamma1.inv_mem hw)⟩
+  refine ⟨wBar * l * winvBar, ?_, ?_⟩
+  · rw [map_mul, map_mul]
+    have h9 : QuotientGroup.mk' (GammaBarCong q) wBar * QuotientGroup.mk' (GammaBarCong q) l ∈
+        Ak 9 q :=
+      Gamma1Quot_mul_Ak_mem (by norm_num) ((mem_quotImage_iff Gamma1 q _).2 ⟨wBar, hw, rfl⟩) hl_ak
+    have h1 : QuotientGroup.mk' (GammaBarCong q) winvBar ∈ Ak 1 q :=
+      Gamma1Quot_subset_Ak1 q ((mem_quotImage_iff Gamma1 q _).2 ⟨winvBar, Gamma1.inv_mem hw, rfl⟩)
+    exact Ak_mul_mem h9 h1
+  · have hw_im := ((mem_Gamma1_iff w).1 hw).1
+    have hrm_w : redMat q (w : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat q !![0, -1; 1, 0] := by
+      rw [redMat_eq_iff]
+      intro i j
+      fin_cases i <;> fin_cases j <;> simp [hw_im]
+      · simpa using hw00
+      · simpa [sub_neg_eq_add] using hw01
+      · exact hw10
+      · simpa using hw11
+    have hrm_winv : redMat q ((w⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat q !![0, 1; -1, 0] := by
+      rw [redMat_eq_iff]
+      intro i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.SpecialLinearGroup.coe_inv, Matrix.adjugate_fin_two, hw_im]
+      · simpa using hw11
+      · have h := dvd_neg.mpr hw01
+        have heq : -((w : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - 1 =
+            -(((w : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re - -1) := by ring
+        rw [heq]; exact h
+      · have h := dvd_neg.mpr hw10
+        have heq : -((w : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re + 1 =
+            -(((w : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re - 1) := by ring
+        rw [heq]; exact h
+      · simpa using hw00
+    rw [Subgroup.coe_mul, Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul,
+      Matrix.SpecialLinearGroup.coe_mul, map_mul, map_mul]
+    change redMat q (w : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        redMat q (l.1 : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        redMat q ((w⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      redMat q (upTriMat z)
+    rw [hrm_w, hl_mat, hrm_winv, ← map_mul, ← map_mul]
+    congr 1
+    apply Matrix.ext; intro i j
+    fin_cases i <;> fin_cases j <;>
+      simp [lowTriMat, upTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+
+private theorem exists_shift_unit_entry {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (g : SL(2, GaussianInt)) :
+    ∃ t : ℤ, Nat.Coprime
+      (((t * ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re +
+          ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re) ^ 2 +
+        (t * ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im +
+          ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).im) ^ 2).natAbs) p := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  set ar := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re
+  set ai := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im
+  set br := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).re
+  set bi := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1).im
+  set cr := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re
+  set ci := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).im
+  set dr := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).re
+  set di := ((g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1).im
+  by_contra hall
+  have hdvd_p : ∀ t : ℤ,
+      (((t : ZMod p) * (ar : ZMod p) + (cr : ZMod p)) ^ 2 +
+        ((t : ZMod p) * (ai : ZMod p) + (ci : ZMod p)) ^ 2) = 0 := fun t => by
+    have hnot : ¬ Nat.Coprime ((t * ar + cr) ^ 2 + (t * ai + ci) ^ 2).natAbs p :=
+      fun hc => hall ⟨t, hc⟩
+    rw [Nat.coprime_comm, hp.coprime_iff_not_dvd, not_not] at hnot
+    have hZ : (p : ℤ) ∣ ((t * ar + cr) ^ 2 + (t * ai + ci) ^ 2) := Int.natCast_dvd.mpr hnot
+    have h0 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).2 hZ
+    push_cast at h0
+    exact h0
+  have h0 := hdvd_p 0
+  have h1 := hdvd_p 1
+  have h2 := hdvd_p 2
+  push_cast at h0 h1 h2
+  have h2ne : (2 : ZMod p) ≠ 0 := by
+    intro h
+    have hd : p ∣ 2 := (ZMod.natCast_eq_zero_iff 2 p).1 (by simpa using h)
+    have hle := Nat.le_of_dvd (by norm_num) hd
+    have h2le := hp.two_le
+    omega
+  have hA2 : (2 : ZMod p) * ((ar : ZMod p) ^ 2 + (ai : ZMod p) ^ 2) = 0 := by
+    linear_combination h2 - 2 * h1 + h0
+  have hA : (ar : ZMod p) ^ 2 + (ai : ZMod p) ^ 2 = 0 :=
+    (zmod_mul_eq_zero hp hA2).resolve_left h2ne
+  have hC : (cr : ZMod p) ^ 2 + (ci : ZMod p) ^ 2 = 0 := by linear_combination h0
+  have hB2 : (2 : ZMod p) * ((ar : ZMod p) * (cr : ZMod p) + (ai : ZMod p) * (ci : ZMod p)) = 0 := by
+    linear_combination h1 - hA - hC
+  have hB : (ar : ZMod p) * (cr : ZMod p) + (ai : ZMod p) * (ci : ZMod p) = 0 :=
+    (zmod_mul_eq_zero hp hB2).resolve_left h2ne
+  have hcross2 : ((ar : ZMod p) * (ci : ZMod p) - (ai : ZMod p) * (cr : ZMod p)) *
+      ((ar : ZMod p) * (ci : ZMod p) - (ai : ZMod p) * (cr : ZMod p)) = 0 := by
+    linear_combination ((cr : ZMod p) ^ 2 + (ci : ZMod p) ^ 2) * hA -
+      ((ar : ZMod p) * (cr : ZMod p) + (ai : ZMod p) * (ci : ZMod p)) * hB
+  have hcross : (ar : ZMod p) * (ci : ZMod p) - (ai : ZMod p) * (cr : ZMod p) = 0 :=
+    (zmod_mul_eq_zero hp hcross2).elim id id
+  have hdet : (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0 *
+      (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1 -
+      (g : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1 *
+      (g : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0 = 1 := by
+    rw [← Matrix.det_fin_two]; exact g.2
+  have hdet_re : (ar : ZMod p) * (dr : ZMod p) - (ai : ZMod p) * (di : ZMod p) -
+      ((br : ZMod p) * (cr : ZMod p) - (bi : ZMod p) * (ci : ZMod p)) = 1 := by
+    have hre := congrArg (fun z : GaussianInt => (z.re : ZMod p)) hdet
+    simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one] at hre
+    push_cast at hre
+    linear_combination hre
+  have hdet_im : (ar : ZMod p) * (di : ZMod p) + (ai : ZMod p) * (dr : ZMod p) -
+      ((br : ZMod p) * (ci : ZMod p) + (bi : ZMod p) * (cr : ZMod p)) = 0 := by
+    have him := congrArg (fun z : GaussianInt => (z.im : ZMod p)) hdet
+    simp only [Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.im_one] at him
+    push_cast at him
+    linear_combination him
+  have har0 : (ar : ZMod p) = 0 := by
+    linear_combination (dr : ZMod p) * hA - (br : ZMod p) * hB + (bi : ZMod p) * hcross -
+      (ar : ZMod p) * hdet_re - (ai : ZMod p) * hdet_im
+  have hai0 : (ai : ZMod p) = 0 := by
+    linear_combination -(di : ZMod p) * hA + (bi : ZMod p) * hB + (br : ZMod p) * hcross -
+      (ai : ZMod p) * hdet_re + (ar : ZMod p) * hdet_im
+  rw [har0, hai0] at hdet_re hdet_im
+  have h1eq0 : (1 : ZMod p) = 0 := by
+    linear_combination ((br : ZMod p) ^ 2 + (bi : ZMod p) ^ 2) * hC -
+      (1 - ((br : ZMod p) * (cr : ZMod p) - (bi : ZMod p) * (ci : ZMod p))) * hdet_re +
+      ((br : ZMod p) * (ci : ZMod p) + (bi : ZMod p) * (cr : ZMod p)) * hdet_im
+  have h1ne0 : (1 : ZMod p) ≠ 0 := by
+    intro h
+    have hd : p ∣ 1 := (ZMod.natCast_eq_zero_iff 1 p).1 (by simpa using h)
+    exact hp.not_dvd_one hd
+  exact h1ne0 h1eq0
+
+private theorem lemmaA4_ge5 {p m : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) (hm : 0 < m) :
+    Ak (10 ^ 13) (p ^ m) = Set.univ := by
+  set q := p ^ m
+  ext x
+  simp only [Set.mem_univ, iff_true]
+  obtain ⟨γ, rfl⟩ := QuotientGroup.mk'_surjective (GammaBarCong q) x
+  obtain ⟨t, ht⟩ := exists_shift_unit_entry hp (by omega) γ.1
+  have hgamma2_G1 : gamma2 ∈ Gamma1 := Subgroup.subset_closure (by simp [S1set])
+  let sh : GammaBar := ⟨gamma2 ^ t, Gamma1_le_GammaBar (Gamma1.zpow_mem hgamma2_G1 t)⟩
+  let shInv : GammaBar := ⟨gamma2 ^ (-t), Gamma1_le_GammaBar (Gamma1.zpow_mem hgamma2_G1 (-t))⟩
+  let g' : GammaBar := sh * γ
+  have hsh_pow : ∀ r : ℤ,
+      ((gamma2 ^ r : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        lowTriMat ⟨r, 0⟩ := by
+    intro r
+    have hg2_inv : ((gamma2⁻¹ : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        !![1, 0; -1, 1] := by decide
+    refine Int.induction_on r ?_ ?_ ?_
+    · apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> decide
+    · intro n ih
+      rw [zpow_add_one, Matrix.SpecialLinearGroup.coe_mul, ih]
+      apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+        simp [gamma2, lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+      ext <;> simp
+    · intro n ih
+      rw [zpow_sub_one, Matrix.SpecialLinearGroup.coe_mul, ih, hg2_inv]
+      apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
+        simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two]
+      ext <;> simp; ring
+  set c' : GaussianInt := (g'.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0
+  have hc'_re : c'.re = t * ((γ.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).re +
+      ((γ.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).re := by
+    dsimp only [c', g', sh]
+    rw [Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul, hsh_pow t]
+    simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two, Zsqrtd.re_add, Zsqrtd.re_mul]
+  have hc'_im : c'.im = t * ((γ.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0).im +
+      ((γ.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 1 0).im := by
+    dsimp only [c', g', sh]
+    rw [Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul, hsh_pow t]
+    simp [lowTriMat, Matrix.mul_apply, Fin.sum_univ_two, Zsqrtd.im_add, Zsqrtd.im_mul]
+  have hN_cop : Nat.Coprime (c'.re ^ 2 + c'.im ^ 2).natAbs q := by
+    rw [hc'_re, hc'_im]
+    exact ht.pow_right m
+  obtain ⟨invN, hinvN⟩ := exists_mod_inv hN_cop
+  let cInv : GaussianInt := ⟨invN * c'.re, -(invN * c'.im)⟩
+  let a' : GaussianInt := (g'.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 0
+  let b' : GaussianInt := (g'.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 0 1
+  let d' : GaussianInt := (g'.1 : Matrix (Fin 2) (Fin 2) GaussianInt) 1 1
+  let ua : GaussianInt := (a' - 1) * cInv
+  let uc : GaussianInt := (d' - 1) * cInv
+  obtain ⟨u1, hu1_ak, hu1_mat⟩ := exists_upTri_Ak10_ge5 hp hp5 hm ua
+  obtain ⟨l1, hl1_ak, hl1_mat⟩ := exists_lowTri_Ak9_ge5 hp hp5 hm c'
+  obtain ⟨u2, hu2_ak, hu2_mat⟩ := exists_upTri_Ak10_ge5 hp hp5 hm uc
+  have hprod_eq : reduceMod q g'.1 = reduceMod q (u1 * l1 * u2).1 := by
+    rw [reduceMod_eq_iff_redMat]
+    have hrhs : redMat q ((u1 * l1 * u2).1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+        redMat q (upTriMat ua * lowTriMat c' * upTriMat uc) := by
+      have h1 : redMat q (u1.1 : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat q (upTriMat ua) :=
+        hu1_mat
+      have h2 : redMat q (l1.1 : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat q (lowTriMat c') :=
+        hl1_mat
+      have h3 : redMat q (u2.1 : Matrix (Fin 2) (Fin 2) GaussianInt) = redMat q (upTriMat uc) :=
+        hu2_mat
+      rw [Subgroup.coe_mul, Subgroup.coe_mul, Matrix.SpecialLinearGroup.coe_mul,
+        Matrix.SpecialLinearGroup.coe_mul, map_mul, map_mul, h1, h2, h3, ← map_mul, ← map_mul]
+    rw [hrhs]
+    let mkR := Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)})
+    have hc_inv : mkR (c' * cInv) = mkR 1 := by
+      rw [mk_span_eq_iff]
+      refine ⟨?_, ?_⟩
+      · simp only [cInv, Zsqrtd.re_mul, Zsqrtd.re_one]
+        have : c'.re * (invN * c'.re) + -1 * c'.im * -(invN * c'.im) - 1 =
+            (c'.re ^ 2 + c'.im ^ 2) * invN - 1 := by ring
+        rw [this]; exact hinvN
+      · simp only [cInv, Zsqrtd.im_mul, Zsqrtd.im_one]
+        have : c'.re * -(invN * c'.im) + c'.im * (invN * c'.re) - 0 = 0 := by ring
+        rw [this]; exact dvd_zero _
+    have hdet' : mkR (a' * d' - b' * c') = mkR 1 := by
+      have hd : a' * d' - b' * c' = 1 := by
+        dsimp only [a', b', c', d']; rw [← Matrix.det_fin_two]; exact g'.1.2
+      rw [hd]
+    apply Matrix.ext; intro i j
+    rw [redMat_apply, redMat_apply]
+    have h1 : mkR cInv * mkR c' = 1 := by
+      rw [mul_comm, ← map_mul, hc_inv, map_one]
+    have hdetR : mkR a' * mkR d' - mkR b' * mkR c' = 1 := by
+      simpa only [map_sub, map_mul, map_one] using hdet'
+    fin_cases i <;> fin_cases j <;>
+      simp only [Fin.zero_eta, Fin.mk_one, upTriMat, lowTriMat, Matrix.mul_apply, Fin.sum_univ_two,
+        Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
+        Matrix.cons_val_fin_one, mul_zero, zero_mul, add_zero, zero_add, mul_one, one_mul,
+        map_add, map_mul, map_sub, map_one, ua, uc]
+    · change mkR a' = 1 + (mkR a' - 1) * mkR cInv * mkR c'
+      linear_combination -(mkR a' - 1) * h1
+    · change mkR b' = (1 + (mkR a' - 1) * mkR cInv * mkR c') * ((mkR d' - 1) * mkR cInv) +
+        (mkR a' - 1) * mkR cInv
+      linear_combination -(mkR cInv) * hdetR - (mkR b' + (mkR a' - 1) * (mkR d' - 1) * mkR cInv) * h1
+    · rfl
+    · change mkR d' = mkR c' * ((mkR d' - 1) * mkR cInv) + 1
+      linear_combination -(mkR d' - 1) * h1
+  have hg'_ak : QuotientGroup.mk' (GammaBarCong q) g' ∈ Ak 29 q := by
+    rw [(mk_eq_mk_iff_reduceMod q g' (u1 * l1 * u2)).2 hprod_eq, map_mul, map_mul]
+    exact Ak_mul_mem (Ak_mul_mem hu1_ak hl1_ak) hu2_ak
+  have hγ_eq : γ = shInv * g' := by
+    apply Subtype.ext
+    dsimp only [g', sh, shInv]
+    rw [Subgroup.coe_mul, Subgroup.coe_mul, ← mul_assoc, ← zpow_add, neg_add_cancel, zpow_zero,
+      one_mul]
+  rw [hγ_eq, map_mul]
+  have h29 : QuotientGroup.mk' (GammaBarCong q) shInv * QuotientGroup.mk' (GammaBarCong q) g' ∈
+      Ak 29 q :=
+    Gamma1Quot_mul_Ak_mem (by norm_num)
+      ((mem_quotImage_iff Gamma1 q _).2 ⟨shInv, Gamma1.zpow_mem hgamma2_G1 (-t), rfl⟩) hg'_ak
+  exact Ak_mono (by norm_num : 29 ≤ 10 ^ 13) h29
+
+end LemmaA4Ge5Helpers
+
+section LemmaA4SmallPrimeHelpers
+
+private def matDvd (d : ℕ) (M : Matrix (Fin 2) (Fin 2) GaussianInt) : Prop :=
+  ∀ i j, (d : ℤ) ∣ (M i j).re ∧ (d : ℤ) ∣ (M i j).im
+
+private def matInt (M : Matrix (Fin 2) (Fin 2) ℤ) : Matrix (Fin 2) (Fin 2) GaussianInt :=
+  fun i j => ⟨M i j, 0⟩
+
+private theorem matDvd_iff_exists (d : ℕ) (M : Matrix (Fin 2) (Fin 2) GaussianInt) :
+    matDvd d M ↔ ∃ Q : Matrix (Fin 2) (Fin 2) GaussianInt, M = (d : GaussianInt) • Q := by
+  constructor
+  · intro h
+    have hex : ∀ i j, ∃ z : GaussianInt, M i j = (d : GaussianInt) * z := fun i j => by
+      obtain ⟨a, ha⟩ := (h i j).1
+      obtain ⟨b, hb⟩ := (h i j).2
+      refine ⟨⟨a, b⟩, ?_⟩
+      ext <;> simp [ha, hb]
+    choose Q hQ using hex
+    refine ⟨Q, ?_⟩
+    apply Matrix.ext; intro i j
+    exact hQ i j
+  · rintro ⟨Q, rfl⟩ i j
+    refine ⟨⟨(Q i j).re, ?_⟩, ⟨(Q i j).im, ?_⟩⟩
+    · simp [Matrix.smul_apply, Zsqrtd.re_mul]
+    · simp [Matrix.smul_apply, Zsqrtd.im_mul]
+
+private theorem matDvd_sub_iff_redMat (d : ℕ) (M N : Matrix (Fin 2) (Fin 2) GaussianInt) :
+    matDvd d (M - N) ↔ redMat d M = redMat d N := by
+  rw [redMat_eq_iff]
+  rfl
+
+private theorem redMat_eq_zero_of_matDvd {M d : ℕ} (hdvd : M ∣ d)
+    {A : Matrix (Fin 2) (Fin 2) GaussianInt} (hA : matDvd d A) :
+    redMat M A = 0 := by
+  have hM : redMat M (0 : Matrix (Fin 2) (Fin 2) GaussianInt) = 0 := map_zero _
+  rw [← hM, redMat_eq_iff]
+  have hdvdZ : (M : ℤ) ∣ (d : ℤ) := Int.natCast_dvd_natCast.mpr hdvd
+  intro i j
+  simpa using And.intro (dvd_trans hdvdZ (hA i j).1) (dvd_trans hdvdZ (hA i j).2)
+
+private theorem matDvd_of_smul (d : ℕ) (Q : Matrix (Fin 2) (Fin 2) GaussianInt) :
+    matDvd d ((d : GaussianInt) • Q) :=
+  (matDvd_iff_exists d _).2 ⟨Q, rfl⟩
+
+private theorem matDvd_mul_of_left {d : ℕ} {A B : Matrix (Fin 2) (Fin 2) GaussianInt}
+    (hA : matDvd d A) : matDvd d (A * B) := by
+  obtain ⟨Q, rfl⟩ := (matDvd_iff_exists d A).1 hA
+  rw [Matrix.smul_mul]
+  exact matDvd_of_smul d _
+
+private theorem matDvd_mul_of_right {d : ℕ} {A B : Matrix (Fin 2) (Fin 2) GaussianInt}
+    (hB : matDvd d B) : matDvd d (A * B) := by
+  obtain ⟨Q, rfl⟩ := (matDvd_iff_exists d B).1 hB
+  rw [Matrix.mul_smul]
+  exact matDvd_of_smul d _
+
+private theorem matDvd_mul_both {d₁ d₂ : ℕ} {A B : Matrix (Fin 2) (Fin 2) GaussianInt}
+    (hA : matDvd d₁ A) (hB : matDvd d₂ B) : matDvd (d₁ * d₂) (A * B) := by
+  obtain ⟨Q₁, rfl⟩ := (matDvd_iff_exists d₁ A).1 hA
+  obtain ⟨Q₂, rfl⟩ := (matDvd_iff_exists d₂ B).1 hB
+  rw [Matrix.smul_mul, Matrix.mul_smul, smul_smul, ← Nat.cast_mul]
+  exact matDvd_of_smul (d₁ * d₂) _
+
+private theorem matDvd_conj_sl2 {d : ℕ} (B : SL(2, GaussianInt))
+    {A : Matrix (Fin 2) (Fin 2) GaussianInt} (hA : matDvd d (A - 1)) :
+    matDvd d (B.1 * A * (B⁻¹ : SL(2, GaussianInt)).1 - 1) := by
+  have heq : B.1 * A * (B⁻¹ : SL(2, GaussianInt)).1 - 1 =
+      B.1 * (A - 1) * (B⁻¹ : SL(2, GaussianInt)).1 := by
+    have hBB : B.1 * (B⁻¹ : SL(2, GaussianInt)).1 = 1 := by
+      rw [← Matrix.SpecialLinearGroup.coe_mul, mul_inv_cancel, Matrix.SpecialLinearGroup.coe_one]
+    rw [Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_one, hBB]
+  rw [heq]
+  exact matDvd_mul_of_left (matDvd_mul_of_right hA)
+
+private theorem trace_dvd_of_det_one {p m : ℕ} (hp : 0 < p) (hm : 1 ≤ m)
+    (P g : SL(2, GaussianInt)) (X : Matrix (Fin 2) (Fin 2) GaussianInt)
+    (hP : matDvd p (P.1 - 1))
+    (hg : g.1 = P.1 + ((p ^ m : ℕ) : GaussianInt) • X) :
+    (p : ℤ) ∣ (X 0 0 + X 1 1).re ∧ (p : ℤ) ∣ (X 0 0 + X 1 1).im := by
+  obtain ⟨A, hA⟩ := (matDvd_iff_exists p (P.1 - 1)).1 hP
+  have hPeq : P.1 = 1 + (p : GaussianInt) • A := eq_add_of_sub_eq' hA
+  have hdetP : P.1 0 0 * P.1 1 1 - P.1 0 1 * P.1 1 0 = 1 := by
+    rw [← Matrix.det_fin_two]; exact P.2
+  have hdetg : g.1 0 0 * g.1 1 1 - g.1 0 1 * g.1 1 0 = 1 := by
+    rw [← Matrix.det_fin_two]; exact g.2
+  set k : GaussianInt := ((p ^ m : ℕ) : GaussianInt)
+  have hgij : ∀ i j, g.1 i j = P.1 i j + k * X i j := fun i j => by
+    rw [hg]; rfl
+  rw [hgij, hgij, hgij, hgij] at hdetg
+  have hkmul : k * ((P.1 0 0 * X 1 1 + P.1 1 1 * X 0 0 - P.1 0 1 * X 1 0 - P.1 1 0 * X 0 1) +
+      k * (X 0 0 * X 1 1 - X 0 1 * X 1 0)) = 0 := by
+    linear_combination hdetg - hdetP
+  have hk_ne : ((p ^ m : ℕ) : ℤ) ≠ 0 := Int.natCast_ne_zero.mpr (pow_ne_zero m hp.ne')
+  set S : GaussianInt := (P.1 0 0 * X 1 1 + P.1 1 1 * X 0 0 - P.1 0 1 * X 1 0 - P.1 1 0 * X 0 1) +
+      k * (X 0 0 * X 1 1 - X 0 1 * X 1 0)
+  have hS0 : S = 0 := by
+    have hre := congrArg Zsqrtd.re hkmul
+    have him := congrArg Zsqrtd.im hkmul
+    simp only [k, Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+      Zsqrtd.re_zero, Zsqrtd.im_zero, zero_mul, mul_zero, add_zero] at hre him
+    ext
+    · exact (mul_eq_zero.mp hre).resolve_left hk_ne
+    · exact (mul_eq_zero.mp him).resolve_left hk_ne
+  have hpm : (p : GaussianInt) ∣ k := by
+    obtain ⟨r, hr⟩ := dvd_pow_self p (by omega : m ≠ 0)
+    exact ⟨(r : GaussianInt), by dsimp only [k]; rw [hr, Nat.cast_mul]⟩
+  obtain ⟨q0, hq0⟩ := hpm
+  have hP00 : P.1 0 0 = 1 + (p : GaussianInt) * A 0 0 := by rw [hPeq]; simp
+  have hP01 : P.1 0 1 = (p : GaussianInt) * A 0 1 := by rw [hPeq]; simp
+  have hP10 : P.1 1 0 = (p : GaussianInt) * A 1 0 := by rw [hPeq]; simp
+  have hP11 : P.1 1 1 = 1 + (p : GaussianInt) * A 1 1 := by rw [hPeq]; simp
+  have htr : X 0 0 + X 1 1 = (p : GaussianInt) *
+      (-(A 0 0 * X 1 1 + A 1 1 * X 0 0 - A 0 1 * X 1 0 - A 1 0 * X 0 1 +
+        q0 * (X 0 0 * X 1 1 - X 0 1 * X 1 0))) := by
+    have hS' : (P.1 0 0 * X 1 1 + P.1 1 1 * X 0 0 - P.1 0 1 * X 1 0 - P.1 1 0 * X 0 1) +
+        k * (X 0 0 * X 1 1 - X 0 1 * X 1 0) = 0 := hS0
+    rw [hP00, hP01, hP10, hP11, hq0] at hS'
+    linear_combination hS'
+  have hre := congrArg Zsqrtd.re htr
+  have him := congrArg Zsqrtd.im htr
+  simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.re_natCast, Zsqrtd.im_natCast,
+    zero_mul, mul_zero, add_zero] at hre him
+  exact ⟨⟨_, hre⟩, ⟨_, him⟩⟩
+
+private theorem det_add_mod_eq_one {d_h d_y M : ℕ}
+    (h1 : M ∣ d_h * d_y) (h2 : M ∣ d_y * d_y)
+    (h : SL(2, GaussianInt)) (him : ∀ i j, (h.1 i j).im = 0)
+    (hh : matDvd d_h (h.1 - 1))
+    (Y : Matrix (Fin 2) (Fin 2) ℤ) (hY : ∀ i j, (d_y : ℤ) ∣ Y i j)
+    (htr : Y 0 0 + Y 1 1 = 0) :
+    (M : ℤ) ∣ (((h.1 0 0).re + Y 0 0) * ((h.1 1 1).re + Y 1 1) -
+      ((h.1 0 1).re + Y 0 1) * ((h.1 1 0).re + Y 1 0) - 1) := by
+  have hdet : (h.1 0 0).re * (h.1 1 1).re - (h.1 0 1).re * (h.1 1 0).re = 1 := by
+    have hd : h.1 0 0 * h.1 1 1 - h.1 0 1 * h.1 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]; exact h.2
+    have hre := congrArg Zsqrtd.re hd
+    simpa only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one, him, mul_zero, add_zero] using hre
+  obtain ⟨A00, hA00⟩ := (hh 0 0).1
+  obtain ⟨A01, hA01⟩ := (hh 0 1).1
+  obtain ⟨A10, hA10⟩ := (hh 1 0).1
+  obtain ⟨A11, hA11⟩ := (hh 1 1).1
+  simp only [Matrix.sub_apply, Matrix.one_apply_eq, Matrix.one_apply_ne, ne_eq, zero_ne_one,
+    one_ne_zero, not_false_eq_true, Zsqrtd.re_sub, Zsqrtd.re_one, sub_zero]
+    at hA00 hA01 hA10 hA11
+  obtain ⟨Z00, hZ00⟩ := hY 0 0
+  obtain ⟨Z01, hZ01⟩ := hY 0 1
+  obtain ⟨Z10, hZ10⟩ := hY 1 0
+  obtain ⟨Z11, hZ11⟩ := hY 1 1
+  obtain ⟨q1, hq1⟩ := Int.natCast_dvd_natCast.mpr h1
+  obtain ⟨q2, hq2⟩ := Int.natCast_dvd_natCast.mpr h2
+  push_cast at hq1 hq2
+  refine ⟨q1 * (A00 * Z11 + A11 * Z00 - A01 * Z10 - A10 * Z01) + q2 * (Z00 * Z11 - Z01 * Z10), ?_⟩
+  have h00' : (h.1 0 0).re = 1 + (d_h : ℤ) * A00 := by linarith
+  have h11' : (h.1 1 1).re = 1 + (d_h : ℤ) * A11 := by linarith
+  have h01' : (h.1 0 1).re = (d_h : ℤ) * A01 := hA01
+  have h10' : (h.1 1 0).re = (d_h : ℤ) * A10 := hA10
+  have hexp : ((h.1 0 0).re + Y 0 0) * ((h.1 1 1).re + Y 1 1) -
+      ((h.1 0 1).re + Y 0 1) * ((h.1 1 0).re + Y 1 0) - 1 =
+      ((h.1 0 0).re * (h.1 1 1).re - (h.1 0 1).re * (h.1 1 0).re - 1) +
+      ((h.1 0 0).re * Y 1 1 + (h.1 1 1).re * Y 0 0 - (h.1 0 1).re * Y 1 0 - (h.1 1 0).re * Y 0 1) +
+      (Y 0 0 * Y 1 1 - Y 0 1 * Y 1 0) := by ring
+  rw [hexp, hdet, sub_self, zero_add, h00', h11', h01', h10', hZ00, hZ01, hZ10, hZ11]
+  have htr' : (d_y : ℤ) * Z00 + (d_y : ℤ) * Z11 = 0 := by rw [← hZ00, ← hZ11]; exact htr
+  linear_combination htr' + (A00 * Z11 + A11 * Z00 - A01 * Z10 - A10 * Z01) * hq1 +
+    (Z00 * Z11 - Z01 * Z10) * hq2
+
+private theorem prod_three_linearize {d_h d_y M : ℕ}
+    (h1 : M ∣ d_h * d_y) (h2 : M ∣ d_y * d_y)
+    (u₁ u₂ u₃ v₁ v₂ v₃ : Matrix (Fin 2) (Fin 2) GaussianInt)
+    (hu₁ : matDvd d_h (u₁ - 1)) (hu₂ : matDvd d_h (u₂ - 1)) (hu₃ : matDvd d_h (u₃ - 1))
+    (hv₁ : matDvd d_y v₁) (hv₂ : matDvd d_y v₂) (hv₃ : matDvd d_y v₃) :
+    redMat M ((u₁ + v₁) * (u₂ + v₂) * (u₃ + v₃)) = redMat M (u₁ * u₂ * u₃ + v₁ + v₂ + v₃) := by
+  have h1' : M ∣ d_y * d_h := by rwa [mul_comm]
+  have hzero1 : ∀ A, matDvd (d_h * d_y) A → redMat M A = 0 := fun A hA =>
+    redMat_eq_zero_of_matDvd h1 hA
+  have hzero1' : ∀ A, matDvd (d_y * d_h) A → redMat M A = 0 := fun A hA =>
+    redMat_eq_zero_of_matDvd h1' hA
+  have hzero2 : ∀ A, matDvd (d_y * d_y) A → redMat M A = 0 := fun A hA =>
+    redMat_eq_zero_of_matDvd h2 hA
+  have hu23 : matDvd d_h (u₂ * u₃ - 1) := by
+    have heq : u₂ * u₃ - 1 = (u₂ - 1) * u₃ + (u₃ - 1) := by
+      rw [Matrix.sub_mul, Matrix.one_mul]; abel
+    rw [heq]
+    obtain ⟨Q₁, hQ₁⟩ := (matDvd_iff_exists d_h _).1 (matDvd_mul_of_left (B := u₃) hu₂)
+    obtain ⟨Q₂, hQ₂⟩ := (matDvd_iff_exists d_h _).1 hu₃
+    rw [hQ₁, hQ₂, ← smul_add]; exact matDvd_of_smul d_h _
+  have hu12 : matDvd d_h (u₁ * u₂ - 1) := by
+    have heq : u₁ * u₂ - 1 = (u₁ - 1) * u₂ + (u₂ - 1) := by
+      rw [Matrix.sub_mul, Matrix.one_mul]; abel
+    rw [heq]
+    obtain ⟨Q₁, hQ₁⟩ := (matDvd_iff_exists d_h _).1 (matDvd_mul_of_left (B := u₂) hu₁)
+    obtain ⟨Q₂, hQ₂⟩ := (matDvd_iff_exists d_h _).1 hu₂
+    rw [hQ₁, hQ₂, ← smul_add]; exact matDvd_of_smul d_h _
+  have ht1 : redMat M (v₁ * u₂ * u₃) = redMat M v₁ := by
+    rw [← sub_eq_zero, ← map_sub]
+    have heq : v₁ * u₂ * u₃ - v₁ = v₁ * (u₂ * u₃ - 1) := by
+      rw [Matrix.mul_sub, Matrix.mul_one, Matrix.mul_assoc]
+    rw [heq]
+    exact hzero1' _ (matDvd_mul_both hv₁ hu23)
+  have ht2 : redMat M (u₁ * v₂ * u₃) = redMat M v₂ := by
+    rw [← sub_eq_zero, ← map_sub]
+    have heq : u₁ * v₂ * u₃ - v₂ = (u₁ - 1) * v₂ * u₃ + v₂ * (u₃ - 1) := by
+      rw [Matrix.sub_mul, Matrix.one_mul, Matrix.sub_mul, Matrix.mul_sub, Matrix.mul_one]; abel
+    rw [heq, map_add,
+      hzero1 _ (matDvd_mul_of_left (matDvd_mul_both hu₁ hv₂)),
+      hzero1' _ (matDvd_mul_both hv₂ hu₃), add_zero]
+  have ht3 : redMat M (u₁ * u₂ * v₃) = redMat M v₃ := by
+    rw [← sub_eq_zero, ← map_sub]
+    have heq : u₁ * u₂ * v₃ - v₃ = (u₁ * u₂ - 1) * v₃ := by
+      rw [Matrix.sub_mul, Matrix.one_mul]
+    rw [heq]
+    exact hzero1 _ (matDvd_mul_both hu12 hv₃)
+  have hq12 : redMat M (v₁ * v₂ * u₃) = 0 :=
+    hzero2 _ (matDvd_mul_of_left (matDvd_mul_both hv₁ hv₂))
+  have hq13 : redMat M (v₁ * u₂ * v₃) = 0 :=
+    hzero2 _ (matDvd_mul_both (matDvd_mul_of_left hv₁) hv₃)
+  have hq23 : redMat M (u₁ * v₂ * v₃) = 0 :=
+    hzero2 _ (by rw [Matrix.mul_assoc]; exact matDvd_mul_of_right (matDvd_mul_both hv₂ hv₃))
+  have hq123 : redMat M (v₁ * v₂ * v₃) = 0 :=
+    hzero2 _ (matDvd_mul_of_left (matDvd_mul_both hv₁ hv₂))
+  have hexp : (u₁ + v₁) * (u₂ + v₂) * (u₃ + v₃) =
+      u₁ * u₂ * u₃ + v₁ * u₂ * u₃ + u₁ * v₂ * u₃ + u₁ * u₂ * v₃ +
+      v₁ * v₂ * u₃ + v₁ * u₂ * v₃ + u₁ * v₂ * v₃ + v₁ * v₂ * v₃ := by
+    simp only [Matrix.add_mul, Matrix.mul_add]; abel
+  rw [hexp]
+  simp only [map_add, ht1, ht2, ht3, hq12, hq13, hq23, hq123, add_zero]
+
+private theorem conj_id1 :
+    matInt !![1, 3; 1, -1] +
+      (gamma3 : Matrix (Fin 2) (Fin 2) GaussianInt) * matInt !![0, 1; 0, 0] *
+        (gamma3⁻¹ : SL(2, GaussianInt)).1 =
+      !![⟨0, -2⟩, ⟨0, 4⟩; 0, ⟨0, 2⟩] := by decide
+
+private theorem conj_id2 :
+    matInt !![-4, 16; 3, 4] +
+      (gamma3 : Matrix (Fin 2) (Fin 2) GaussianInt) * matInt !![0, 0; 1, 0] *
+        (gamma3⁻¹ : SL(2, GaussianInt)).1 =
+      !![⟨0, -8⟩, 0; ⟨0, -4⟩, ⟨0, 8⟩] := by decide
+
+private theorem conj_id3 :
+    matInt !![2, 15; 4, -2] +
+      ((gamma3 ^ 2 : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) *
+        matInt !![0, 1; 0, 0] *
+        ((gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)) : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      !![⟨0, -8⟩, ⟨0, 8⟩; 0, ⟨0, 8⟩] := by decide
+
+private def tripleProd (h₁ h₂ h₃ : Gamma1) : GammaBar :=
+  let g3 : Gamma2 := ⟨gamma3, Subgroup.subset_closure (by simp [S2set])⟩
+  let g3inv2 : Gamma2 := ⟨gamma3 ^ (-2 : ℤ), Gamma2.zpow_mem g3.2 (-2)⟩
+  prodOfPairs ![h₁, h₂, h₃] ![g3, g3, g3inv2]
+
+private theorem mk_tripleProd_mem_Ak3 (q : ℕ) (h₁ h₂ h₃ : Gamma1) :
+    QuotientGroup.mk' (GammaBarCong q) (tripleProd h₁ h₂ h₃) ∈ Ak 3 q := by
+  rw [mem_Ak_iff_exists_pairs]
+  exact ⟨![h₁, h₂, h₃], ![⟨gamma3, Subgroup.subset_closure (by simp [S2set])⟩,
+    ⟨gamma3, Subgroup.subset_closure (by simp [S2set])⟩,
+    ⟨gamma3 ^ (-2 : ℤ), Gamma2.zpow_mem (Subgroup.subset_closure (by simp [S2set])) (-2)⟩], rfl⟩
+
+private theorem tripleProd_val (h₁ h₂ h₃ : Gamma1) :
+    ((tripleProd h₁ h₂ h₃).1 : Matrix (Fin 2) (Fin 2) GaussianInt) =
+      h₁.1.1 * (gamma3.1 * h₂.1.1 * (gamma3⁻¹ : SL(2, GaussianInt)).1) *
+        ((gamma3 ^ 2 : SL(2, GaussianInt)).1 * h₃.1.1 *
+          (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1) := by
+  have hgrp : (tripleProd h₁ h₂ h₃).1 =
+      h₁.1 * (gamma3 * h₂.1 * gamma3⁻¹) * (gamma3 ^ 2 * h₃.1 * gamma3 ^ (-2 : ℤ)) := by
+    have h12 : gamma3⁻¹ * gamma3 ^ 2 = gamma3 := by group
+    simp only [tripleProd, prodOfPairs, List.ofFn_succ, List.ofFn_zero, List.prod_cons,
+      List.prod_nil, mul_one, Matrix.cons_val_zero, Subgroup.coe_mul]
+    calc h₁.1 * gamma3 * (h₂.1 * gamma3 * (h₃.1 * gamma3 ^ (-2 : ℤ)))
+        = h₁.1 * (gamma3 * h₂.1 * (gamma3⁻¹ * gamma3 ^ 2) * h₃.1 * gamma3 ^ (-2 : ℤ)) := by
+          rw [h12]; simp only [mul_assoc]
+      _ = h₁.1 * (gamma3 * h₂.1 * gamma3⁻¹) * (gamma3 ^ 2 * h₃.1 * gamma3 ^ (-2 : ℤ)) := by
+          simp only [mul_assoc]
+  rw [hgrp]
+  simp only [Matrix.SpecialLinearGroup.coe_mul, Matrix.mul_assoc]
+
+private theorem matInt_add (A B : Matrix (Fin 2) (Fin 2) ℤ) :
+    matInt (A + B) = matInt A + matInt B := by
+  apply Matrix.ext; intro i j; ext <;> simp [matInt]
+
+private theorem matInt_smul (k : ℤ) (A : Matrix (Fin 2) (Fin 2) ℤ) :
+    matInt (k • A) = (⟨k, 0⟩ : GaussianInt) • matInt A := by
+  apply Matrix.ext; intro i j; ext <;> simp [matInt, Zsqrtd.re_mul, Zsqrtd.im_mul]
+
+private theorem gaussianInt_natCast (n : ℕ) :
+    (⟨(n : ℤ), 0⟩ : GaussianInt) = (n : GaussianInt) := by
+  ext
+  · exact (Zsqrtd.re_natCast n).symm
+  · exact (Zsqrtd.im_natCast n).symm
+
+private theorem lift_p3_step (m : ℕ) (hm : 1 ≤ m) (g : GammaBar)
+    (hg3 : reduceMod 3 g.1 = 1) :
+    ∃ h₁ h₂ h₃ : Gamma1,
+      reduceMod 3 h₁.1 = 1 ∧ reduceMod 3 h₂.1 = 1 ∧ reduceMod 3 h₃.1 = 1 ∧
+      reduceMod (3 ^ m) g.1 = reduceMod (3 ^ m) (tripleProd h₁ h₂ h₃).1 := by
+  induction m with
+  | zero => omega
+  | succ m ih =>
+    cases m with
+    | zero =>
+      refine ⟨1, 1, 1, map_one _, map_one _, map_one _, ?_⟩
+      have h1 : tripleProd 1 1 1 = 1 := by
+        apply Subtype.ext; apply Subtype.ext
+        rw [tripleProd_val]
+        simp only [Subgroup.coe_one, Matrix.SpecialLinearGroup.coe_one, Matrix.one_mul,
+          Matrix.mul_one, ← Matrix.SpecialLinearGroup.coe_mul, mul_inv_cancel]
+        have : (gamma3 ^ 2 : SL(2, GaussianInt)) * gamma3 ^ (-2 : ℤ) = 1 := by group
+        rw [this, Matrix.SpecialLinearGroup.coe_one]
+      rw [h1, Subgroup.coe_one, map_one, pow_one]
+      exact hg3
+    | succ k =>
+      set m := k + 1
+      have hm1 : 1 ≤ m := by omega
+      obtain ⟨h₁, h₂, h₃, hh₁, hh₂, hh₃, hmod⟩ := ih hm1
+      let P : GammaBar := tripleProd h₁ h₂ h₃
+      have hP3 : matDvd 3 (P.1.1 - 1) := by
+        rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+          map_one]
+        have hPeq : reduceMod 3 P.1 = reduceMod 3 g.1 :=
+          (reduceMod_eq_of_dvd (dvd_pow_self 3 (by omega : m ≠ 0)) hmod).symm
+        exact hPeq.trans hg3
+      have hdiff : matDvd (3 ^ m) (g.1.1 - P.1.1) := by
+        rw [matDvd_sub_iff_redMat, ← reduceMod_eq_iff_redMat]
+        exact hmod
+      obtain ⟨X, hX⟩ := (matDvd_iff_exists (3 ^ m) (g.1.1 - P.1.1)).1 hdiff
+      have hg_eq : g.1.1 = P.1.1 + ((3 ^ m : ℕ) : GaussianInt) • X := eq_add_of_sub_eq' hX
+      have htrX := trace_dvd_of_det_one (by norm_num : 0 < 3) hm1 P.1 g.1 X hP3 hg_eq
+      set ar := (X 0 0).re; set ai := (X 0 0).im
+      set br := (X 0 1).re; set bi := (X 0 1).im
+      set cr := (X 1 0).re; set ci := (X 1 0).im
+      set dr := (X 1 1).re; set di := (X 1 1).im
+      let k₁ : ℤ := 2 * (ai + ci + bi)
+      let k₂ : ℤ := -ci
+      let k₃ : ℤ := 2 * (ai + ci - bi)
+      let Z₁ : Matrix (Fin 2) (Fin 2) ℤ :=
+        ar • !![1, 0; 0, -1] + br • !![0, 1; 0, 0] + cr • !![0, 0; 1, 0] +
+        k₁ • !![1, 3; 1, -1] + k₂ • !![-4, 16; 3, 4] + k₃ • !![2, 15; 4, -2]
+      let Z₂ : Matrix (Fin 2) (Fin 2) ℤ := k₁ • !![0, 1; 0, 0] + k₂ • !![0, 0; 1, 0]
+      let Z₃ : Matrix (Fin 2) (Fin 2) ℤ := k₃ • !![0, 1; 0, 0]
+      have htrZ₁ : Z₁ 0 0 + Z₁ 1 1 = 0 := by simp [Z₁]; ring
+      have htrZ₂ : Z₂ 0 0 + Z₂ 1 1 = 0 := by simp [Z₂]
+      have htrZ₃ : Z₃ 0 0 + Z₃ 1 1 = 0 := by simp [Z₃]
+      have hlin3 : redMat 3 (matInt Z₁ + gamma3.1 * matInt Z₂ * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+          (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt Z₃ *
+            (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1) = redMat 3 X := by
+        have hsum_exact : matInt Z₁ + gamma3.1 * matInt Z₂ * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+            (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt Z₃ *
+              (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 =
+            matInt (ar • !![1, 0; 0, -1] + br • !![0, 1; 0, 0] + cr • !![0, 0; 1, 0]) +
+            (⟨k₁, 0⟩ : GaussianInt) • !![⟨0, -2⟩, ⟨0, 4⟩; 0, ⟨0, 2⟩] +
+            (⟨k₂, 0⟩ : GaussianInt) • !![⟨0, -8⟩, 0; ⟨0, -4⟩, ⟨0, 8⟩] +
+            (⟨k₃, 0⟩ : GaussianInt) • !![⟨0, -8⟩, ⟨0, 8⟩; 0, ⟨0, 8⟩] := by
+          dsimp only [Z₁, Z₂, Z₃]
+          simp only [matInt_add, matInt_smul, Matrix.mul_add, Matrix.add_mul,
+            Matrix.mul_smul, Matrix.smul_mul]
+          rw [← conj_id1, ← conj_id2, ← conj_id3]
+          simp only [smul_add]; abel
+        rw [hsum_exact, redMat_eq_iff]
+        intro i j
+        obtain ⟨tr_re, htr_re⟩ := htrX.1
+        obtain ⟨tr_im, htr_im⟩ := htrX.2
+        simp only [Zsqrtd.re_add, Zsqrtd.im_add] at htr_re htr_im
+        fin_cases i <;> fin_cases j <;>
+          simp [matInt, Zsqrtd.re_mul, Zsqrtd.im_mul, k₁, k₂, k₃]
+        · refine ⟨⟨0, by dsimp [ar]; ring⟩, ⟨-7 * ai - 4 * ci + 4 * bi, by dsimp [ai, bi, ci]; ring⟩⟩
+        · refine ⟨⟨0, by dsimp [br]; ring⟩, ⟨8 * ai + 8 * ci - 3 * bi, by dsimp [ai, bi, ci]; ring⟩⟩
+        · refine ⟨⟨0, by dsimp [cr]; ring⟩, ⟨ci, by dsimp [ci]; ring⟩⟩
+        · refine ⟨⟨-tr_re, by dsimp [ar, dr] at *; linarith⟩,
+            ⟨7 * ai + 4 * ci - 4 * bi - tr_im, by dsimp [ai, bi, ci, di] at *; linarith⟩⟩
+      have h4_cop : Nat.Coprime 4 (3 ^ (m + 1)) := by
+        have h43 : Nat.Coprime 4 3 := by decide
+        exact h43.pow_right (m + 1)
+      have hdiv_hd : 3 ^ (m + 1) ∣ 3 * 3 ^ m := by rw [pow_succ']
+      have hdiv_yy : 3 ^ (m + 1) ∣ 3 ^ m * 3 ^ m := by
+        rw [← pow_add]; exact Nat.pow_dvd_pow 3 (by omega)
+      have hlift : ∀ (hj : Gamma1) (Zj : Matrix (Fin 2) (Fin 2) ℤ),
+          reduceMod 3 hj.1 = 1 → Zj 0 0 + Zj 1 1 = 0 →
+          ∃ gj : Gamma1, reduceMod 3 gj.1 = 1 ∧
+            redMat (3 ^ (m + 1)) gj.1.1 =
+              redMat (3 ^ (m + 1)) (hj.1.1 + matInt (((3 ^ m : ℕ) : ℤ) • Zj)) := by
+        intro hj Zj hhj3 htrZ
+        have hhj_im := ((mem_Gamma1_iff hj.1).1 hj.2).1
+        have hhj_dvd : matDvd 3 (hj.1.1 - 1) := by
+          rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one,
+            ← reduceMod_eq_iff_redMat, map_one]; exact hhj3
+        have hY_dvd : ∀ i j, ((3 ^ m : ℕ) : ℤ) ∣ (((3 ^ m : ℕ) : ℤ) • Zj) i j := fun i j =>
+          ⟨Zj i j, rfl⟩
+        have htrY : (((3 ^ m : ℕ) : ℤ) • Zj) 0 0 + (((3 ^ m : ℕ) : ℤ) • Zj) 1 1 = 0 := by
+          simp only [Matrix.smul_apply, smul_eq_mul]; linear_combination ((3 ^ m : ℕ) : ℤ) * htrZ
+        have hdet := det_add_mod_eq_one hdiv_hd hdiv_yy hj.1 hhj_im hhj_dvd
+          (((3 ^ m : ℕ) : ℤ) • Zj) hY_dvd htrY
+        obtain ⟨gj, hgj, h00, h01, h10, h11⟩ := exists_mem_Gamma1_of_det_mod_odd (3 ^ (m + 1))
+          (pow_pos (by norm_num) _) h4_cop _ _ _ _ hdet
+        have hgj_im := ((mem_Gamma1_iff gj).1 hgj).1
+        have hrm : redMat (3 ^ (m + 1)) gj.1 =
+            redMat (3 ^ (m + 1)) (hj.1.1 + matInt (((3 ^ m : ℕ) : ℤ) • Zj)) := by
+          rw [redMat_eq_iff]; intro i j
+          fin_cases i <;> fin_cases j <;>
+            simp only [Fin.zero_eta, Fin.mk_one, matInt, Matrix.add_apply,
+              Zsqrtd.re_add, Zsqrtd.im_add, hgj_im, hhj_im, add_zero, sub_self, dvd_zero, and_true]
+          · exact h00
+          · exact h01
+          · exact h10
+          · exact h11
+        have hgj3 : reduceMod 3 gj = 1 := by
+          rw [← map_one (reduceMod 3), reduceMod_eq_iff_redMat]
+          have h3_dvd : 3 ∣ 3 ^ (m + 1) := dvd_pow_self 3 (by omega)
+          have h1 : redMat 3 gj.1 = redMat 3 (hj.1.1 + matInt (((3 ^ m : ℕ) : ℤ) • Zj)) := by
+            rw [redMat_eq_iff] at hrm ⊢
+            intro i j
+            exact ⟨dvd_trans (Int.natCast_dvd_natCast.mpr h3_dvd) (hrm i j).1,
+              dvd_trans (Int.natCast_dvd_natCast.mpr h3_dvd) (hrm i j).2⟩
+          rw [h1, map_add]
+          have hhj_eq : redMat 3 hj.1.1 = redMat 3 (1 : SL(2, GaussianInt)).1 :=
+            (reduceMod_eq_iff_redMat 3 hj.1 1).1 (by simpa using hhj3)
+          have hY3 : redMat 3 (matInt (((3 ^ m : ℕ) : ℤ) • Zj)) = 0 := by
+            rw [matInt_smul, gaussianInt_natCast]
+            exact redMat_eq_zero_of_matDvd (dvd_pow_self 3 (by omega)) (matDvd_of_smul _ _)
+          rw [hhj_eq, hY3, add_zero]
+        exact ⟨⟨gj, hgj⟩, hgj3, hrm⟩
+      obtain ⟨g₁, hg₁3, hg₁rm⟩ := hlift h₁ Z₁ hh₁ htrZ₁
+      obtain ⟨g₂, hg₂3, hg₂rm⟩ := hlift h₂ Z₂ hh₂ htrZ₂
+      obtain ⟨g₃, hg₃3, hg₃rm⟩ := hlift h₃ Z₃ hh₃ htrZ₃
+      refine ⟨g₁, g₂, g₃, hg₁3, hg₂3, hg₃3, ?_⟩
+      rw [reduceMod_eq_iff_redMat, tripleProd_val g₁ g₂ g₃, map_mul, map_mul, map_mul, map_mul,
+        map_mul, map_mul, hg₁rm, hg₂rm, hg₃rm]
+      have hconj_add : ∀ (A B C D : Matrix (Fin 2) (Fin 2) GaussianInt),
+          redMat (3 ^ (m + 1)) A * redMat (3 ^ (m + 1)) (B + C) * redMat (3 ^ (m + 1)) D =
+            redMat (3 ^ (m + 1)) (A * B * D + A * C * D) := fun A B C D => by
+        rw [← map_mul, ← map_mul, Matrix.mul_add, Matrix.add_mul]
+      rw [hconj_add, hconj_add, ← map_mul, ← map_mul]
+      have hu₁ : matDvd 3 (h₁.1.1 - 1) := by
+        rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+          map_one]; exact hh₁
+      have hu₂ : matDvd 3 (gamma3.1 * h₂.1.1 * (gamma3⁻¹ : SL(2, GaussianInt)).1 - 1) :=
+        matDvd_conj_sl2 gamma3 (by
+          rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+            map_one]; exact hh₂)
+      have hu₃ : matDvd 3 ((gamma3 ^ 2 : SL(2, GaussianInt)).1 * h₃.1.1 *
+          (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 - 1) := by
+        have hinv : ((gamma3 ^ 2 : SL(2, GaussianInt))⁻¹ : SL(2, GaussianInt)) =
+            gamma3 ^ (-2 : ℤ) := by group
+        rw [← hinv]
+        exact matDvd_conj_sl2 (gamma3 ^ 2) (by
+          rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+            map_one]; exact hh₃)
+      have hv_of : ∀ (Z : Matrix (Fin 2) (Fin 2) ℤ),
+          matDvd (3 ^ m) (matInt (((3 ^ m : ℕ) : ℤ) • Z)) := fun Z => by
+        rw [matInt_smul, gaussianInt_natCast]
+        exact matDvd_of_smul (3 ^ m) _
+      rw [prod_three_linearize hdiv_hd hdiv_yy _ _ _ _ _ _ hu₁ hu₂ hu₃ (hv_of Z₁)
+        (matDvd_mul_of_left (matDvd_mul_of_right (hv_of Z₂)))
+        (matDvd_mul_of_left (matDvd_mul_of_right (hv_of Z₃)))]
+      rw [← tripleProd_val h₁ h₂ h₃, hg_eq]
+      change redMat (3 ^ (m + 1)) (P.1.1 + ((3 ^ m : ℕ) : GaussianInt) • X) =
+        redMat (3 ^ (m + 1)) (P.1.1 + matInt (((3 ^ m : ℕ) : ℤ) • Z₁) +
+          gamma3.1 * matInt (((3 ^ m : ℕ) : ℤ) • Z₂) * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+          (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt (((3 ^ m : ℕ) : ℤ) • Z₃) *
+            (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1)
+      have hrhs_eq : P.1.1 + matInt (((3 ^ m : ℕ) : ℤ) • Z₁) +
+          gamma3.1 * matInt (((3 ^ m : ℕ) : ℤ) • Z₂) * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+          (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt (((3 ^ m : ℕ) : ℤ) • Z₃) *
+            (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 =
+          P.1.1 + ((3 ^ m : ℕ) : GaussianInt) •
+            (matInt Z₁ + gamma3.1 * matInt Z₂ * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+              (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt Z₃ *
+                (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1) := by
+        simp only [matInt_smul, gaussianInt_natCast, Matrix.mul_smul, Matrix.smul_mul, smul_add,
+          add_assoc]
+      rw [hrhs_eq, map_add, map_add]
+      congr 1
+      rw [redMat_eq_iff] at hlin3 ⊢
+      intro i j
+      obtain ⟨kr, hkr⟩ := (hlin3 i j).1
+      obtain ⟨ki, hki⟩ := (hlin3 i j).2
+      have hpow3 : ((3 ^ (m + 1) : ℕ) : ℤ) = ((3 ^ m : ℕ) : ℤ) * 3 := by
+        rw [pow_succ, Nat.cast_mul]; rfl
+      refine ⟨⟨-kr, ?_⟩, ⟨-ki, ?_⟩⟩
+      · simp only [Matrix.smul_apply, smul_eq_mul, Zsqrtd.re_mul, Zsqrtd.re_natCast,
+          Zsqrtd.im_natCast, mul_zero, zero_mul, add_zero, hpow3]
+        linear_combination -((3 ^ m : ℕ) : ℤ) * hkr
+      · simp only [Matrix.smul_apply, smul_eq_mul, Zsqrtd.im_mul, Zsqrtd.re_natCast,
+          Zsqrtd.im_natCast, zero_mul, add_zero, hpow3]
+        linear_combination -((3 ^ m : ℕ) : ℤ) * hki
+
+private theorem card_gaussianInt_quot_le (q : ℕ) [NeZero q] :
+    Nat.card (GaussianInt ⧸ Ideal.span {(q : GaussianInt)}) ≤ q * q := by
+  have hq : (0 : ℤ) < q := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne q)
+  have hsurj : Function.Surjective (fun p : Fin q × Fin q =>
+      Ideal.Quotient.mk (Ideal.span {(q : GaussianInt)}) ⟨(p.1.val : ℤ), (p.2.val : ℤ)⟩) := by
+    intro x
+    obtain ⟨z, rfl⟩ := Ideal.Quotient.mk_surjective x
+    have h1 := Int.emod_nonneg z.re hq.ne'
+    have h2 := Int.emod_lt_of_pos z.re hq
+    have h3 := Int.emod_nonneg z.im hq.ne'
+    have h4 := Int.emod_lt_of_pos z.im hq
+    refine ⟨(⟨(z.re % q).toNat, by omega⟩, ⟨(z.im % q).toNat, by omega⟩), ?_⟩
+    rw [mk_span_eq_iff]
+    refine ⟨⟨-(z.re / q), ?_⟩, ⟨-(z.im / q), ?_⟩⟩
+    · dsimp only; rw [Int.toNat_of_nonneg h1, Int.emod_def]; ring
+    · dsimp only; rw [Int.toNat_of_nonneg h3, Int.emod_def]; ring
+  calc Nat.card (GaussianInt ⧸ Ideal.span {(q : GaussianInt)})
+      ≤ Nat.card (Fin q × Fin q) := Nat.card_le_card_of_surjective _ hsurj
+    _ = q * q := by rw [Nat.card_prod, Nat.card_fin]
+
+private theorem lemmaA4_p3 {m : ℕ} (hm : 0 < m) : Ak (10 ^ 13) (3 ^ m) = Set.univ := by
+  have : NeZero (3 ^ m) := ⟨pow_ne_zero m (by norm_num)⟩
+  let R3 := GaussianInt ⧸ Ideal.span {((3 : ℕ) : GaussianInt)}
+  have : Finite R3 := finite_gaussianInt_quotient 3
+  have : Finite (Matrix (Fin 2) (Fin 2) R3) :=
+    inferInstanceAs (Finite (Fin 2 → Fin 2 → R3))
+  have : Finite SL(2, R3) :=
+    Finite.of_injective (fun g : SL(2, R3) => (g : Matrix (Fin 2) (Fin 2) R3))
+      (fun _ _ h => Subtype.ext h)
+  let π : (GammaBar ⧸ GammaBarCong (3 ^ m)) →* SL(2, R3) :=
+    QuotientGroup.lift (GammaBarCong (3 ^ m)) ((reduceMod 3).comp GammaBar.subtype)
+      (fun g hg => by
+        rw [mem_GammaBarCong_iff] at hg
+        change reduceMod 3 g.1 = 1
+        rw [← map_one (reduceMod 3)]
+        exact reduceMod_eq_of_dvd (dvd_pow_self 3 hm.ne') (by simpa using hg))
+  have hker : ∀ x, π x = 1 → x ∈ Ak 3 (3 ^ m) := by
+    intro x hx
+    obtain ⟨γ, rfl⟩ := QuotientGroup.mk'_surjective (GammaBarCong (3 ^ m)) x
+    have hγ3 : reduceMod 3 γ.1 = 1 := hx
+    obtain ⟨h₁, h₂, h₃, _, _, _, hmod⟩ := lift_p3_step m hm γ hγ3
+    rw [show QuotientGroup.mk' (GammaBarCong (3 ^ m)) γ =
+        QuotientGroup.mk' (GammaBarCong (3 ^ m)) (tripleProd h₁ h₂ h₃) from
+      (mk_eq_mk_iff_reduceMod (3 ^ m) γ (tripleProd h₁ h₂ h₃)).2 hmod]
+    exact mk_tripleProd_mem_Ak3 (3 ^ m) h₁ h₂ h₃
+  have hcard : Nat.card SL(2, R3) ≤ 6561 := by
+    have h1 : Nat.card SL(2, R3) ≤ Nat.card (Matrix (Fin 2) (Fin 2) R3) :=
+      Nat.card_le_card_of_injective (fun g : SL(2, R3) => (g : Matrix (Fin 2) (Fin 2) R3))
+        (fun _ _ h => Subtype.ext h)
+    have h2 : Nat.card (Matrix (Fin 2) (Fin 2) R3) = (Nat.card R3) ^ 4 := by
+      have heq : Matrix (Fin 2) (Fin 2) R3 ≃ (R3 × R3) × (R3 × R3) :=
+        { toFun := fun M => ((M 0 0, M 0 1), (M 1 0, M 1 1))
+          invFun := fun p => !![p.1.1, p.1.2; p.2.1, p.2.2]
+          left_inv := fun M => by apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> rfl
+          right_inv := fun ⟨⟨_, _⟩, ⟨_, _⟩⟩ => rfl }
+      rw [Nat.card_congr heq]
+      simp only [Nat.card_prod]; ring
+    have h3 : Nat.card R3 ≤ 9 := card_gaussianInt_quot_le 3
+    calc Nat.card SL(2, R3) ≤ (Nat.card R3) ^ 4 := by rw [← h2]; exact h1
+      _ ≤ 9 ^ 4 := Nat.pow_le_pow_left h3 4
+      _ = 6561 := by norm_num
+  have huniv := Ak_eq_univ_of_ker_subset π hker
+  ext x
+  simp only [Set.mem_univ, iff_true]
+  exact Ak_mono (by omega : Nat.card SL(2, R3) + 3 ≤ 10 ^ 13) (by rw [huniv]; trivial)
+
+private theorem lift_p2_step (k : ℕ) (g : GammaBar)
+    (hg7 : reduceMod (2 ^ 7) g.1 = 1) :
+    ∃ h₁ h₂ h₃ : Gamma1,
+      reduceMod 16 h₁.1 = 1 ∧ reduceMod 16 h₂.1 = 1 ∧ reduceMod 16 h₃.1 = 1 ∧
+      reduceMod (2 ^ (7 + k)) g.1 = reduceMod (2 ^ (7 + k)) (tripleProd h₁ h₂ h₃).1 := by
+  induction k with
+  | zero =>
+    refine ⟨1, 1, 1, map_one _, map_one _, map_one _, ?_⟩
+    have h1 : tripleProd 1 1 1 = 1 := by
+      apply Subtype.ext; apply Subtype.ext
+      rw [tripleProd_val]
+      simp only [Subgroup.coe_one, Matrix.SpecialLinearGroup.coe_one, Matrix.one_mul,
+        Matrix.mul_one, ← Matrix.SpecialLinearGroup.coe_mul, mul_inv_cancel]
+      have : (gamma3 ^ 2 : SL(2, GaussianInt)) * gamma3 ^ (-2 : ℤ) = 1 := by group
+      rw [this, Matrix.SpecialLinearGroup.coe_one]
+    rw [h1, Subgroup.coe_one, map_one, Nat.add_zero]
+    exact hg7
+  | succ k ih =>
+    set m := 7 + k
+    have hm7 : 7 ≤ m := by omega
+    obtain ⟨h₁, h₂, h₃, hh₁, hh₂, hh₃, hmod⟩ := ih
+    let P : GammaBar := tripleProd h₁ h₂ h₃
+    have hP2 : matDvd 2 (P.1.1 - 1) := by
+      rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+        map_one]
+      have hPeq : reduceMod 2 P.1 = reduceMod 2 g.1 :=
+        (reduceMod_eq_of_dvd (dvd_pow_self 2 (by omega : m ≠ 0)) hmod).symm
+      exact hPeq.trans (by
+        rw [← map_one (reduceMod 2)]
+        exact reduceMod_eq_of_dvd (dvd_pow_self 2 (by norm_num : 7 ≠ 0)) (by simpa using hg7))
+    have hdiff : matDvd (2 ^ m) (g.1.1 - P.1.1) := by
+      rw [matDvd_sub_iff_redMat, ← reduceMod_eq_iff_redMat]
+      exact hmod
+    obtain ⟨X, hX⟩ := (matDvd_iff_exists (2 ^ m) (g.1.1 - P.1.1)).1 hdiff
+    have hg_eq : g.1.1 = P.1.1 + ((2 ^ m : ℕ) : GaussianInt) • X := eq_add_of_sub_eq' hX
+    have htrX := trace_dvd_of_det_one (by norm_num : 0 < 2) (by omega : 1 ≤ m) P.1 g.1 X hP2 hg_eq
+    set ar := (X 0 0).re; set ai := (X 0 0).im
+    set br := (X 0 1).re; set bi := (X 0 1).im
+    set cr := (X 1 0).re; set ci := (X 1 0).im
+    set dr := (X 1 1).re; set di := (X 1 1).im
+    let k₁ : ℤ := ai + bi
+    let k₂ : ℤ := ci
+    let k₃ : ℤ := bi
+    let Z₁ : Matrix (Fin 2) (Fin 2) ℤ :=
+      (8 * ar) • !![1, 0; 0, -1] + (8 * br) • !![0, 1; 0, 0] + (8 * cr) • !![0, 0; 1, 0] +
+      (4 * k₁) • !![1, 3; 1, -1] + (2 * k₂) • !![-4, 16; 3, 4] + k₃ • !![2, 15; 4, -2]
+    let Z₂ : Matrix (Fin 2) (Fin 2) ℤ := (4 * k₁) • !![0, 1; 0, 0] + (2 * k₂) • !![0, 0; 1, 0]
+    let Z₃ : Matrix (Fin 2) (Fin 2) ℤ := k₃ • !![0, 1; 0, 0]
+    have htrZ₁ : Z₁ 0 0 + Z₁ 1 1 = 0 := by simp [Z₁]; ring
+    have htrZ₂ : Z₂ 0 0 + Z₂ 1 1 = 0 := by simp [Z₂]
+    have htrZ₃ : Z₃ 0 0 + Z₃ 1 1 = 0 := by simp [Z₃]
+    have hdiv_hd : 2 ^ (m + 1) ∣ 16 * 2 ^ (m - 3) := by
+      have : 16 * 2 ^ (m - 3) = 2 ^ (m + 1) := by
+        rw [show (16 : ℕ) = 2 ^ 4 by norm_num, ← pow_add]; congr 1; omega
+      rw [this]
+    have hdiv_yy : 2 ^ (m + 1) ∣ 2 ^ (m - 3) * 2 ^ (m - 3) := by
+      rw [← pow_add]; exact Nat.pow_dvd_pow 2 (by omega)
+    have h16_dy : 16 ∣ 2 ^ (m - 3) := by
+      rw [show (16 : ℕ) = 2 ^ 4 by norm_num]; exact Nat.pow_dvd_pow 2 (by omega)
+    have h16_M : 16 ∣ 2 ^ (m + 1) := by
+      rw [show (16 : ℕ) = 2 ^ 4 by norm_num]; exact Nat.pow_dvd_pow 2 (by omega)
+    have h4_M : 4 ∣ 2 ^ (m + 1) := dvd_trans (by decide : 4 ∣ 16) h16_M
+    have hlift : ∀ (hj : Gamma1) (Zj : Matrix (Fin 2) (Fin 2) ℤ),
+        reduceMod 16 hj.1 = 1 → Zj 0 0 + Zj 1 1 = 0 →
+        ∃ gj : Gamma1, reduceMod 16 gj.1 = 1 ∧
+          redMat (2 ^ (m + 1)) gj.1.1 =
+            redMat (2 ^ (m + 1)) (hj.1.1 + matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Zj)) := by
+      intro hj Zj hhj16 htrZ
+      have hhj_im := ((mem_Gamma1_iff hj.1).1 hj.2).1
+      have hhj_dvd : matDvd 16 (hj.1.1 - 1) := by
+        rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one,
+          ← reduceMod_eq_iff_redMat, map_one]; exact hhj16
+      have hY_dvd : ∀ i j, ((2 ^ (m - 3) : ℕ) : ℤ) ∣ (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) i j :=
+        fun i j => ⟨Zj i j, rfl⟩
+      have htrY : (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) 0 0 + (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) 1 1 = 0 := by
+        simp only [Matrix.smul_apply, smul_eq_mul]
+        linear_combination ((2 ^ (m - 3) : ℕ) : ℤ) * htrZ
+      have hdet := det_add_mod_eq_one hdiv_hd hdiv_yy hj.1 hhj_im hhj_dvd
+        (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) hY_dvd htrY
+      have hb4 : (4 : ℤ) ∣ ((hj.1.1 0 1).re + (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) 0 1) := by
+        have h1 : (4 : ℤ) ∣ (hj.1.1 0 1).re := ((mem_Gamma1_iff hj.1).1 hj.2).2
+        have h2 : (4 : ℤ) ∣ (((2 ^ (m - 3) : ℕ) : ℤ) • Zj) 0 1 :=
+          dvd_trans (Int.natCast_dvd_natCast.mpr (dvd_trans (by decide : 4 ∣ 16) h16_dy))
+            (hY_dvd 0 1)
+        exact dvd_add h1 h2
+      obtain ⟨gj, hgj, h00, h01, h10, h11⟩ := exists_mem_Gamma1_of_det_mod_four (2 ^ (m + 1))
+        (pow_pos (by norm_num) _) h4_M _ _ _ _ hb4 hdet
+      have hgj_im := ((mem_Gamma1_iff gj).1 hgj).1
+      have hrm : redMat (2 ^ (m + 1)) gj.1 =
+          redMat (2 ^ (m + 1)) (hj.1.1 + matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Zj)) := by
+        rw [redMat_eq_iff]; intro i j
+        fin_cases i <;> fin_cases j <;>
+          simp only [Fin.zero_eta, Fin.mk_one, matInt, Matrix.add_apply,
+            Zsqrtd.re_add, Zsqrtd.im_add, hgj_im, hhj_im, add_zero, sub_self, dvd_zero, and_true]
+        · exact h00
+        · exact h01
+        · exact h10
+        · exact h11
+      have hgj16 : reduceMod 16 gj = 1 := by
+        rw [← map_one (reduceMod 16), reduceMod_eq_iff_redMat]
+        have h1 : redMat 16 gj.1 = redMat 16 (hj.1.1 + matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Zj)) := by
+          rw [redMat_eq_iff] at hrm ⊢
+          intro i j
+          exact ⟨dvd_trans (Int.natCast_dvd_natCast.mpr h16_M) (hrm i j).1,
+            dvd_trans (Int.natCast_dvd_natCast.mpr h16_M) (hrm i j).2⟩
+        rw [h1, map_add]
+        have hhj_eq : redMat 16 hj.1.1 = redMat 16 (1 : SL(2, GaussianInt)).1 :=
+          (reduceMod_eq_iff_redMat 16 hj.1 1).1 (by simpa using hhj16)
+        have hY16 : redMat 16 (matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Zj)) = 0 := by
+          rw [matInt_smul, gaussianInt_natCast]
+          exact redMat_eq_zero_of_matDvd h16_dy (matDvd_of_smul _ _)
+        rw [hhj_eq, hY16, add_zero]
+      exact ⟨⟨gj, hgj⟩, hgj16, hrm⟩
+    obtain ⟨g₁, hg₁16, hg₁rm⟩ := hlift h₁ Z₁ hh₁ htrZ₁
+    obtain ⟨g₂, hg₂16, hg₂rm⟩ := hlift h₂ Z₂ hh₂ htrZ₂
+    obtain ⟨g₃, hg₃16, hg₃rm⟩ := hlift h₃ Z₃ hh₃ htrZ₃
+    refine ⟨g₁, g₂, g₃, hg₁16, hg₂16, hg₃16, ?_⟩
+    rw [show 7 + (k + 1) = m + 1 by omega]
+    rw [reduceMod_eq_iff_redMat, tripleProd_val g₁ g₂ g₃, map_mul, map_mul, map_mul, map_mul,
+      map_mul, map_mul, hg₁rm, hg₂rm, hg₃rm]
+    have hconj_add : ∀ (A B C D : Matrix (Fin 2) (Fin 2) GaussianInt),
+        redMat (2 ^ (m + 1)) A * redMat (2 ^ (m + 1)) (B + C) * redMat (2 ^ (m + 1)) D =
+          redMat (2 ^ (m + 1)) (A * B * D + A * C * D) := fun A B C D => by
+      rw [← map_mul, ← map_mul, Matrix.mul_add, Matrix.add_mul]
+    rw [hconj_add, hconj_add, ← map_mul, ← map_mul]
+    have hu₁ : matDvd 16 (h₁.1.1 - 1) := by
+      rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+        map_one]; exact hh₁
+    have hu₂ : matDvd 16 (gamma3.1 * h₂.1.1 * (gamma3⁻¹ : SL(2, GaussianInt)).1 - 1) :=
+      matDvd_conj_sl2 gamma3 (by
+        rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+          map_one]; exact hh₂)
+    have hu₃ : matDvd 16 ((gamma3 ^ 2 : SL(2, GaussianInt)).1 * h₃.1.1 *
+        (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 - 1) := by
+      have hinv : ((gamma3 ^ 2 : SL(2, GaussianInt))⁻¹ : SL(2, GaussianInt)) =
+          gamma3 ^ (-2 : ℤ) := by group
+      rw [← hinv]
+      exact matDvd_conj_sl2 (gamma3 ^ 2) (by
+        rw [matDvd_sub_iff_redMat, ← Matrix.SpecialLinearGroup.coe_one, ← reduceMod_eq_iff_redMat,
+          map_one]; exact hh₃)
+    have hv_of : ∀ (Z : Matrix (Fin 2) (Fin 2) ℤ),
+        matDvd (2 ^ (m - 3)) (matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z)) := fun Z => by
+      rw [matInt_smul, gaussianInt_natCast]
+      exact matDvd_of_smul (2 ^ (m - 3)) _
+    rw [prod_three_linearize hdiv_hd hdiv_yy _ _ _ _ _ _ hu₁ hu₂ hu₃ (hv_of Z₁)
+      (matDvd_mul_of_left (matDvd_mul_of_right (hv_of Z₂)))
+      (matDvd_mul_of_left (matDvd_mul_of_right (hv_of Z₃)))]
+    rw [← tripleProd_val h₁ h₂ h₃, hg_eq]
+    change redMat (2 ^ (m + 1)) (P.1.1 + ((2 ^ m : ℕ) : GaussianInt) • X) =
+      redMat (2 ^ (m + 1)) (P.1.1 + matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₁) +
+        gamma3.1 * matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₂) * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+        (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₃) *
+          (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1)
+    have hsum_exact : matInt Z₁ + gamma3.1 * matInt Z₂ * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+        (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt Z₃ *
+          (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 =
+        matInt ((8 * ar) • !![1, 0; 0, -1] + (8 * br) • !![0, 1; 0, 0] +
+          (8 * cr) • !![0, 0; 1, 0]) +
+        (⟨4 * k₁, 0⟩ : GaussianInt) • !![⟨0, -2⟩, ⟨0, 4⟩; 0, ⟨0, 2⟩] +
+        (⟨2 * k₂, 0⟩ : GaussianInt) • !![⟨0, -8⟩, 0; ⟨0, -4⟩, ⟨0, 8⟩] +
+        (⟨k₃, 0⟩ : GaussianInt) • !![⟨0, -8⟩, ⟨0, 8⟩; 0, ⟨0, 8⟩] := by
+      dsimp only [Z₁, Z₂, Z₃]
+      simp only [matInt_add, matInt_smul, Matrix.mul_add, Matrix.add_mul,
+        Matrix.mul_smul, Matrix.smul_mul]
+      rw [← conj_id1, ← conj_id2, ← conj_id3]
+      simp only [smul_add]; abel
+    have hrhs_eq : P.1.1 + matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₁) +
+        gamma3.1 * matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₂) * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+        (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt (((2 ^ (m - 3) : ℕ) : ℤ) • Z₃) *
+          (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1 =
+        P.1.1 + ((2 ^ (m - 3) : ℕ) : GaussianInt) •
+          (matInt Z₁ + gamma3.1 * matInt Z₂ * (gamma3⁻¹ : SL(2, GaussianInt)).1 +
+            (gamma3 ^ 2 : SL(2, GaussianInt)).1 * matInt Z₃ *
+              (gamma3 ^ (-2 : ℤ) : SL(2, GaussianInt)).1) := by
+      simp only [matInt_smul, gaussianInt_natCast, Matrix.mul_smul, Matrix.smul_mul, smul_add,
+        add_assoc]
+    rw [hrhs_eq, hsum_exact, map_add, map_add]
+    congr 1
+    rw [redMat_eq_iff]
+    have hpow8 : ((2 ^ m : ℕ) : ℤ) = ((2 ^ (m - 3) : ℕ) : ℤ) * 8 := by
+      have : 2 ^ m = 2 ^ (m - 3) * 2 ^ 3 := by rw [← pow_add]; congr 1; omega
+      rw [this]; push_cast; norm_num
+    have hpow16 : ((2 ^ (m + 1) : ℕ) : ℤ) = ((2 ^ (m - 3) : ℕ) : ℤ) * 16 := by
+      have : 2 ^ (m + 1) = 2 ^ (m - 3) * 2 ^ 4 := by rw [← pow_add]; congr 1; omega
+      rw [this]; push_cast; norm_num
+    have hre_m : (((2 ^ m : ℕ) : GaussianInt)).re = ((2 ^ (m - 3) : ℕ) : ℤ) * 8 := by
+      rw [Zsqrtd.re_natCast, hpow8]
+    have him_m : (((2 ^ m : ℕ) : GaussianInt)).im = 0 := Zsqrtd.im_natCast _
+    have hre_m3 : (((2 ^ (m - 3) : ℕ) : GaussianInt)).re = ((2 ^ (m - 3) : ℕ) : ℤ) :=
+      Zsqrtd.re_natCast _
+    have him_m3 : (((2 ^ (m - 3) : ℕ) : GaussianInt)).im = 0 := Zsqrtd.im_natCast _
+    obtain ⟨tr_re, htr_re⟩ := htrX.1
+    obtain ⟨tr_im, htr_im⟩ := htrX.2
+    simp only [Zsqrtd.re_add, Zsqrtd.im_add] at htr_re htr_im
+    intro i j
+    simp only [Matrix.smul_apply, smul_eq_mul, Zsqrtd.re_mul, Zsqrtd.im_mul,
+      hre_m, him_m, hre_m3, him_m3, hpow16, zero_mul, mul_zero, add_zero]
+    fin_cases i <;> fin_cases j <;>
+      simp only [Fin.zero_eta, Fin.mk_one, matInt, Matrix.smul_apply, Matrix.add_apply,
+        Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
+        Matrix.cons_val_fin_one, smul_eq_mul, Zsqrtd.re_add, Zsqrtd.im_add,
+        Zsqrtd.re_mul, Zsqrtd.im_mul,
+        mul_zero, zero_mul, add_zero, zero_add, mul_one, mul_neg, k₁, k₂, k₃]
+    · refine ⟨⟨0, by dsimp [ar]; ring⟩, ⟨ai + bi + ci, by dsimp [ai, bi, ci]; ring⟩⟩
+    · refine ⟨⟨0, by dsimp [br]; ring⟩, ⟨-(ai + bi), by dsimp [ai, bi]; ring⟩⟩
+    · refine ⟨⟨0, by dsimp [cr]; ring⟩, ⟨ci, by dsimp [ci]; ring⟩⟩
+    · refine ⟨⟨tr_re, by dsimp only [ar, dr]; linear_combination 8 * ((2 ^ (m - 3) : ℕ) : ℤ) * htr_re⟩,
+        ⟨tr_im - (ai + bi + ci),
+          by dsimp only [ai, bi, ci, di]; linear_combination 8 * ((2 ^ (m - 3) : ℕ) : ℤ) * htr_im⟩⟩
+
+private theorem card_SL2_mod_128_le :
+    let R := GaussianInt ⧸ Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}
+    Finite SL(2, R) ∧ Nat.card SL(2, R) ≤ (128 * 128) ^ 3 := by
+  let R := GaussianInt ⧸ Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}
+  have : NeZero (2 ^ 7) := ⟨by norm_num⟩
+  have hfinR : Finite R := finite_gaussianInt_quotient (2 ^ 7)
+  have : Finite (Matrix (Fin 2) (Fin 2) R) := inferInstanceAs (Finite (Fin 2 → Fin 2 → R))
+  have hfinSL : Finite SL(2, R) :=
+    Finite.of_injective (fun g : SL(2, R) => (g : Matrix (Fin 2) (Fin 2) R))
+      (fun _ _ h => Subtype.ext h)
+  refine ⟨hfinSL, ?_⟩
+  have hunit : ∀ z : GaussianInt, ¬ (2 : ℤ) ∣ (z.re + z.im) →
+      ∃ y : R, Ideal.Quotient.mk (Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}) z * y = 1 := by
+    intro z hodd
+    set n : ℤ := z.re * z.re + z.im * z.im
+    have hn_odd : n % 2 = 1 := by
+      have h1 : (z.re + z.im) % 2 = 1 := by
+        by_contra h; exact hodd ⟨(z.re + z.im) / 2, by omega⟩
+      have h2 : (z.re % 2 = 0 ∧ z.im % 2 = 1) ∨ (z.re % 2 = 1 ∧ z.im % 2 = 0) := by omega
+      set qr := z.re / 2; set qi := z.im / 2
+      rcases h2 with ⟨hr, hi⟩ | ⟨hr, hi⟩
+      · have : z.re = 2 * qr := by omega
+        have : z.im = 2 * qi + 1 := by omega
+        have : n = 2 * (2 * qr ^ 2 + 2 * qi ^ 2 + 2 * qi) + 1 := by dsimp [n]; rw [‹z.re = _›, ‹z.im = _›]; ring
+        omega
+      · have : z.re = 2 * qr + 1 := by omega
+        have : z.im = 2 * qi := by omega
+        have : n = 2 * (2 * qr ^ 2 + 2 * qr + 2 * qi ^ 2) + 1 := by dsimp [n]; rw [‹z.re = _›, ‹z.im = _›]; ring
+        omega
+    have hcop2 : Nat.Coprime n.natAbs 2 := by
+      rw [Nat.coprime_two_right, Nat.odd_iff]; omega
+    obtain ⟨invN, hinvN⟩ := exists_mod_inv (hcop2.pow_right 7)
+    refine ⟨Ideal.Quotient.mk _ (⟨invN, 0⟩ * ⟨z.re, -z.im⟩), ?_⟩
+    change Ideal.Quotient.mk _ (z * (⟨invN, 0⟩ * ⟨z.re, -z.im⟩)) = Ideal.Quotient.mk _ 1
+    rw [mk_span_eq_iff]
+    refine ⟨?_, ?_⟩
+    · simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.re_one]
+      have : z.re * (invN * z.re + -1 * 0 * -z.im) + -1 * z.im * (invN * -z.im + 0 * z.re) - 1 =
+          n * invN - 1 := by dsimp [n]; ring
+      rw [this]; exact hinvN
+    · simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, Zsqrtd.im_one]
+      have : z.re * (invN * -z.im + 0 * z.re) + z.im * (invN * z.re + -1 * 0 * -z.im) - 0 = 0 := by ring
+      rw [this]; exact dvd_zero _
+  have hcol : ∀ g : SL(2, R), (∃ y : R, g.1 0 0 * y = 1) ∨ (∃ y : R, g.1 1 0 * y = 1) := by
+    intro g
+    obtain ⟨a, ha⟩ := Ideal.Quotient.mk_surjective (g.1 0 0)
+    obtain ⟨b, hb⟩ := Ideal.Quotient.mk_surjective (g.1 0 1)
+    obtain ⟨c, hc⟩ := Ideal.Quotient.mk_surjective (g.1 1 0)
+    obtain ⟨d, hd⟩ := Ideal.Quotient.mk_surjective (g.1 1 1)
+    by_cases h1 : (2 : ℤ) ∣ (a.re + a.im)
+    · by_cases h2 : (2 : ℤ) ∣ (c.re + c.im)
+      · exfalso
+        have hdet : Ideal.Quotient.mk (Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}) (a * d - b * c) =
+            Ideal.Quotient.mk (Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}) 1 := by
+          have hd' : g.1 0 0 * g.1 1 1 - g.1 0 1 * g.1 1 0 = 1 := by
+            rw [← Matrix.det_fin_two]; exact g.2
+          rw [← ha, ← hb, ← hc, ← hd] at hd'
+          simpa [map_sub, map_mul, map_one] using hd'
+        obtain ⟨⟨r, hr⟩, ⟨s, hs⟩⟩ := (mk_span_eq_iff (2 ^ 7) (a * d - b * c) 1).1 hdet
+        obtain ⟨k1, hk1⟩ := h1
+        obtain ⟨k2, hk2⟩ := h2
+        simp only [Zsqrtd.re_sub, Zsqrtd.re_mul, Zsqrtd.re_one,
+          Zsqrtd.im_sub, Zsqrtd.im_mul, Zsqrtd.im_one] at hr hs
+        have hsum : (a.re * d.re + -1 * a.im * d.im - (b.re * c.re + -1 * b.im * c.im)) +
+            (a.re * d.im + a.im * d.re - (b.re * c.im + b.im * c.re)) =
+            (a.re + a.im) * (d.re + d.im) - 2 * a.im * d.im -
+              ((c.re + c.im) * (b.re + b.im) - 2 * c.im * b.im) := by ring
+        rw [hk1, hk2] at hsum
+        have h128 : ((2 ^ 7 : ℕ) : ℤ) = 128 := by norm_num
+        rw [h128] at hr hs
+        have heven : 1 + 128 * (r + s) =
+            2 * (k1 * (d.re + d.im) - a.im * d.im - (k2 * (b.re + b.im) - c.im * b.im)) := by
+          linarith
+        omega
+      · right; rw [← hc]; exact hunit c h2
+    · left; rw [← ha]; exact hunit a h1
+  classical
+  let f : SL(2, R) → R × R × R := fun g =>
+    (g.1 0 0, g.1 1 0, if ∃ y : R, g.1 0 0 * y = 1 then g.1 0 1 else g.1 1 1)
+  have hfinj : Function.Injective f := by
+    intro g₁ g₂ heq
+    have h00 : g₁.1 0 0 = g₂.1 0 0 := congrArg Prod.fst heq
+    have h10 : g₁.1 1 0 = g₂.1 1 0 := congrArg (fun p => p.2.1) heq
+    have h3 : (if ∃ y : R, g₁.1 0 0 * y = 1 then g₁.1 0 1 else g₁.1 1 1) =
+        (if ∃ y : R, g₂.1 0 0 * y = 1 then g₂.1 0 1 else g₂.1 1 1) :=
+      congrArg (fun p => p.2.2) heq
+    rw [← h00] at h3
+    have hdet1 : g₁.1 0 0 * g₁.1 1 1 - g₁.1 0 1 * g₁.1 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]; exact g₁.2
+    have hdet2 : g₂.1 0 0 * g₂.1 1 1 - g₂.1 0 1 * g₂.1 1 0 = 1 := by
+      rw [← Matrix.det_fin_two]; exact g₂.2
+    by_cases hu : ∃ y : R, g₁.1 0 0 * y = 1
+    · simp only [hu, ↓reduceIte] at h3
+      obtain ⟨y, hy⟩ := hu
+      have h11 : g₁.1 1 1 = g₂.1 1 1 := by
+        have hmul : g₁.1 0 0 * g₁.1 1 1 = g₁.1 0 0 * g₂.1 1 1 := by
+          rw [← h00, ← h10, ← h3] at hdet2; linear_combination hdet1 - hdet2
+        calc g₁.1 1 1 = (g₁.1 0 0 * y) * g₁.1 1 1 := by rw [hy, one_mul]
+          _ = y * (g₁.1 0 0 * g₁.1 1 1) := by ring
+          _ = y * (g₁.1 0 0 * g₂.1 1 1) := by rw [hmul]
+          _ = (g₁.1 0 0 * y) * g₂.1 1 1 := by ring
+          _ = g₂.1 1 1 := by rw [hy, one_mul]
+      apply Subtype.ext; apply Matrix.ext; intro i j
+      fin_cases i <;> fin_cases j <;> assumption
+    · simp only [hu, ↓reduceIte] at h3
+      obtain ⟨y, hy⟩ := (hcol g₁).resolve_left hu
+      have h01 : g₁.1 0 1 = g₂.1 0 1 := by
+        have hmul : g₁.1 0 1 * g₁.1 1 0 = g₂.1 0 1 * g₁.1 1 0 := by
+          rw [← h00, ← h10, ← h3] at hdet2; linear_combination hdet2 - hdet1
+        calc g₁.1 0 1 = g₁.1 0 1 * (g₁.1 1 0 * y) := by rw [hy, mul_one]
+          _ = (g₁.1 0 1 * g₁.1 1 0) * y := by ring
+          _ = (g₂.1 0 1 * g₁.1 1 0) * y := by rw [hmul]
+          _ = g₂.1 0 1 * (g₁.1 1 0 * y) := by ring
+          _ = g₂.1 0 1 := by rw [hy, mul_one]
+      apply Subtype.ext; apply Matrix.ext; intro i j
+      fin_cases i <;> fin_cases j <;> assumption
+  have hR_le : Nat.card R ≤ 128 * 128 := by
+    calc Nat.card R ≤ 2 ^ 7 * 2 ^ 7 := card_gaussianInt_quot_le (2 ^ 7)
+      _ = 128 * 128 := by norm_num
+  calc Nat.card SL(2, R) ≤ Nat.card (R × R × R) := Nat.card_le_card_of_injective f hfinj
+    _ = (Nat.card R) ^ 3 := by simp only [Nat.card_prod]; ring
+    _ ≤ (128 * 128) ^ 3 := Nat.pow_le_pow_left hR_le 3
+
+private theorem lemmaA4_p2_ge7 {m : ℕ} (hm : 7 ≤ m) : Ak (10 ^ 13) (2 ^ m) = Set.univ := by
+  have : NeZero (2 ^ m) := ⟨pow_ne_zero m (by norm_num)⟩
+  let R := GaussianInt ⧸ Ideal.span {((2 ^ 7 : ℕ) : GaussianInt)}
+  have hcard_info := card_SL2_mod_128_le
+  have : Finite SL(2, R) := hcard_info.1
+  let π : (GammaBar ⧸ GammaBarCong (2 ^ m)) →* SL(2, R) :=
+    QuotientGroup.lift (GammaBarCong (2 ^ m)) ((reduceMod (2 ^ 7)).comp GammaBar.subtype)
+      (fun g hg => by
+        rw [mem_GammaBarCong_iff] at hg
+        change reduceMod (2 ^ 7) g.1 = 1
+        rw [← map_one (reduceMod (2 ^ 7))]
+        exact reduceMod_eq_of_dvd (Nat.pow_dvd_pow 2 hm) (by simpa using hg))
+  have hker : ∀ x, π x = 1 → x ∈ Ak 3 (2 ^ m) := by
+    intro x hx
+    obtain ⟨γ, rfl⟩ := QuotientGroup.mk'_surjective (GammaBarCong (2 ^ m)) x
+    have hγ7 : reduceMod (2 ^ 7) γ.1 = 1 := hx
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hm
+    obtain ⟨h₁, h₂, h₃, _, _, _, hmod⟩ := lift_p2_step k γ hγ7
+    rw [show QuotientGroup.mk' (GammaBarCong (2 ^ (7 + k))) γ =
+        QuotientGroup.mk' (GammaBarCong (2 ^ (7 + k))) (tripleProd h₁ h₂ h₃) from
+      (mk_eq_mk_iff_reduceMod (2 ^ (7 + k)) γ (tripleProd h₁ h₂ h₃)).2 hmod]
+    exact mk_tripleProd_mem_Ak3 (2 ^ (7 + k)) h₁ h₂ h₃
+  have huniv := Ak_eq_univ_of_ker_subset π hker
+  have hle : Nat.card SL(2, R) + 3 ≤ 10 ^ 13 := by
+    have h1 : Nat.card SL(2, R) ≤ (128 * 128) ^ 3 := hcard_info.2
+    omega
+  ext x
+  simp only [Set.mem_univ, iff_true]
+  exact Ak_mono hle (by rw [huniv]; trivial)
+
+private theorem lemmaA4_p2 {m : ℕ} (hm : 0 < m) : Ak (10 ^ 13) (2 ^ m) = Set.univ := by
+  by_cases h7 : 7 ≤ m
+  · exact lemmaA4_p2_ge7 h7
+  · exact Ak_eq_univ_of_dvd (Nat.pow_dvd_pow 2 (by omega : m ≤ 7)) (lemmaA4_p2_ge7 le_rfl)
+
+private theorem lemmaA4_aux (p m : ℕ) (hp : p.Prime) (hm : 0 < m) :
+    Ak (10 ^ 13) (p ^ m) = Set.univ := by
+  by_cases hp2 : p = 2
+  · subst hp2; exact lemmaA4_p2 hm
+  · by_cases hp3 : p = 3
+    · subst hp3; exact lemmaA4_p3 hm
+    · have hp5 : 5 ≤ p := by
+        have h2 := hp.two_le
+        have hne4 : p ≠ 4 := fun h => by rw [h] at hp; exact (by decide : ¬ Nat.Prime 4) hp
+        omega
+      exact lemmaA4_ge5 hp hp5 hm
+
+end LemmaA4SmallPrimeHelpers
 
 /-- Paper: Appendix, Lemma A.3, p. 54. For every integer `q ≥ 2` and every
 $g \in \bar\Gamma/\bar\Gamma(q)$ there are $g_1, \dots, g_{10^{13}} \in \Gamma_1/\Gamma_1(q)$ and
@@ -260,7 +3359,39 @@ i.e. $A_{10^{13}}(q) = \bar\Gamma/\bar\Gamma(q)$.
 Deviation: A-1. With $\Gamma_1, \Gamma_2$ containing $-I$ (errata entry `A-1`); the literal reading is
 false (`Printed.lemmaA3`). -/
 theorem lemmaA3 (q : ℕ) (hq : 2 ≤ q) : Ak (10 ^ 13) q = Set.univ := by
-  sorry
+  have hind : ∀ n : ℕ, ∀ q : ℕ, 2 ≤ q → q ≤ n → Ak (10 ^ 13) q = Set.univ := by
+    intro n
+    induction n with
+    | zero => intro q hq hle; omega
+    | succ n ih =>
+      intro q hq hle
+      let p := q.minFac
+      have hp : p.Prime := Nat.minFac_prime (by omega)
+      have hpdvd : p ∣ q := Nat.minFac_dvd q
+      let m := q.factorization p
+      have hm : 0 < m := hp.factorization_pos_of_dvd (by omega) hpdvd
+      let r := q / p ^ m
+      have hmul : p ^ m * r = q := Nat.ordProj_mul_ordCompl_eq_self q p
+      have hcop : Nat.Coprime (p ^ m) r := (Nat.coprime_ordCompl hp (by omega)).pow_left m
+      have hpm_ge2 : 2 ≤ p ^ m := by
+        calc 2 ≤ p := hp.two_le
+          _ = p ^ 1 := (pow_one p).symm
+          _ ≤ p ^ m := Nat.pow_le_pow_right hp.pos hm
+      have hr_pos : 0 < r := by
+        by_contra h0
+        have hr0 : r = 0 := Nat.eq_zero_of_not_pos h0
+        rw [hr0, mul_zero] at hmul; omega
+      by_cases hr1 : r = 1
+      · have hqeq : q = p ^ m := by rw [← hmul, hr1, mul_one]
+        rw [hqeq]
+        exact lemmaA4_aux p m hp hm
+      · have hr2 : 2 ≤ r := by omega
+        have hr_lt : r < q := by nlinarith
+        have hr_univ : Ak (10 ^ 13) r = Set.univ := ih r hr2 (by linarith)
+        have hpm_univ : Ak (10 ^ 13) (p ^ m) = Set.univ := lemmaA4_aux p m hp hm
+        rw [← hmul]
+        exact Ak_mul_of_coprime (pow_pos hp.pos m) hr_pos hcop hpm_univ hr_univ
+  exact hind q q hq le_rfl
 
 /-- Paper: Appendix, Lemma A.4, p. 56. For a prime `p` and a positive integer `m`,
 $A_{10^{13}}(p^m) = \bar\Gamma/\bar\Gamma(p^m)$.
@@ -270,8 +3401,83 @@ Proof notes: for `p = 2` on pp. 57–59, maintain $h_j \equiv I \pmod{16}$ (erra
 printed $h_j \equiv I \pmod 4$ leaves mod-256 cross terms), place $2^{m-1}$ on the RHS of the
 second real congruence (`A-6`), and use $|\mathrm{SL}(2,\mathbb{Z}[i]/(2^7))| = 48 \cdot 64^6 < 10^{13}/3$
 (`A-2`). -/
-theorem lemmaA4 (p m : ℕ) (hp : p.Prime) (hm : 0 < m) : Ak (10 ^ 13) (p ^ m) = Set.univ := by
-  sorry
+theorem lemmaA4 (p m : ℕ) (hp : p.Prime) (hm : 0 < m) : Ak (10 ^ 13) (p ^ m) = Set.univ :=
+  lemmaA4_aux p m hp hm
+
+section TheoremA1Helpers
+
+private theorem prod_ofFn_interleave {G : Type*} [Monoid G] :
+    ∀ (n : ℕ) (u v : Fin n → G),
+      (List.ofFn fun i : Fin (2 * n) =>
+        if Even i.val then u ⟨i.val / 2, by omega⟩ else v ⟨i.val / 2, by omega⟩).prod =
+        (List.ofFn fun j : Fin n => u j * v j).prod
+  | 0, _, _ => by simp
+  | n + 1, u, v => by
+    rw [List.ofFn_succ' (n := 2 * n + 1), List.ofFn_succ' (n := 2 * n),
+      List.ofFn_succ' (n := n)]
+    simp only [List.prod_concat, Fin.val_castSucc, Fin.val_last]
+    have heven : Even (2 * n) := ⟨n, by omega⟩
+    have hodd : ¬ Even (2 * n + 1) := by
+      rintro ⟨m, hm⟩; omega
+    simp only [heven, hodd, ↓reduceIte]
+    have hdiv1 : (2 * n) / 2 = n := by omega
+    have hdiv2 : (2 * n + 1) / 2 = n := by omega
+    have hlast1 : (⟨(2 * n) / 2, by omega⟩ : Fin (n + 1)) = Fin.last n := Fin.ext hdiv1
+    have hlast2 : (⟨(2 * n + 1) / 2, by omega⟩ : Fin (n + 1)) = Fin.last n := Fin.ext hdiv2
+    rw [hlast1, hlast2, mul_assoc]
+    congr 1
+    exact prod_ofFn_interleave n (fun j => u j.castSucc) (fun j => v j.castSucc)
+
+private theorem lambda1_eq_zero_of_subsingleton {G : Type*} [Group G] [Finite G] [Subsingleton G]
+    (S : Finset G) : lambda1 G S = 0 := by
+  let _ : Fintype G := Fintype.ofFinite G
+  have huniv : (Finset.univ : Finset G) = {1} := by
+    ext x; simp [Subsingleton.elim x 1]
+  have hempty : {r : ℝ | ∃ f : G → ℂ, l2Inner f f = 1 ∧ l2Inner f 1 = 0 ∧
+      r = (l2Inner (markovOp S f) f).re} = ∅ := by
+    ext r
+    simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_exists, not_and]
+    intro f hf1 hf0 _
+    rw [l2Inner_eq_sum, huniv, Finset.sum_singleton] at hf1 hf0
+    have hf_zero : f 1 = 0 := by simpa using hf0
+    simp [hf_zero] at hf1
+  rw [lambda1, hempty, Real.sSup_empty]
+
+private theorem card_SbarQuot_le (q : ℕ) : (SbarQuot q).card ≤ 12 := by
+  classical
+  let f : SL(2, GaussianInt) → GammaBar ⧸ GammaBarCong q := fun s =>
+    if hs : s ∈ GammaBar then QuotientGroup.mk' (GammaBarCong q) ⟨s, hs⟩ else 1
+  have hsub : SbarQuot q ⊆ Sbar.image f := by
+    intro x hx
+    rw [SbarQuot_def, mem_quotFinset] at hx
+    obtain ⟨g, hg, rfl⟩ := hx
+    rw [Finset.mem_image]
+    exact ⟨g.1, hg, by simp [f, g.2]⟩
+  calc (SbarQuot q).card ≤ (Sbar.image f).card := Finset.card_le_card hsub
+    _ ≤ Sbar.card := Finset.card_image_le
+    _ = 12 := Sbar_card
+
+private theorem card_S1Quot_pos (q : ℕ) : 0 < (S1Quot q).card := by
+  refine Finset.card_pos.2 ?_
+  have hg1_G1 : gamma1 ∈ Gamma1 := Subgroup.subset_closure (by simp [S1set])
+  have hg1_Q1 : QuotientGroup.mk' (GammaBarCong q) ⟨gamma1, Gamma1_le_GammaBar hg1_G1⟩ ∈
+      Gamma1Quot q :=
+    (mem_quotImage_iff Gamma1 q _).2 ⟨⟨gamma1, Gamma1_le_GammaBar hg1_G1⟩, hg1_G1, rfl⟩
+  refine ⟨⟨_, hg1_Q1⟩, ?_⟩
+  rw [S1Quot, mem_finsetInter, mem_quotFinset]
+  exact ⟨⟨gamma1, Gamma1_le_GammaBar hg1_G1⟩, by simp [S1set], rfl⟩
+
+private theorem card_S2Quot_pos (q : ℕ) : 0 < (S2Quot q).card := by
+  refine Finset.card_pos.2 ?_
+  have hg1_G2 : gamma1 ∈ Gamma2 := Subgroup.subset_closure (by simp [S2set])
+  have hg1_Q2 : QuotientGroup.mk' (GammaBarCong q) ⟨gamma1, Gamma2_le_GammaBar hg1_G2⟩ ∈
+      Gamma2Quot q :=
+    (mem_quotImage_iff Gamma2 q _).2 ⟨⟨gamma1, Gamma2_le_GammaBar hg1_G2⟩, hg1_G2, rfl⟩
+  refine ⟨⟨_, hg1_Q2⟩, ?_⟩
+  rw [S2Quot, mem_finsetInter, mem_quotFinset]
+  exact ⟨⟨gamma1, Gamma2_le_GammaBar hg1_G2⟩, by simp [S2set], rfl⟩
+
+end TheoremA1Helpers
 
 /-- Paper: Appendix, Theorem A.1, p. 53.
 The Apollonian group has combinatorial spectral gap: there is an absolute constant `c > 0`
@@ -282,7 +3488,90 @@ establishes Theorem 4.3 specifically for the Apollonian group (`A-4`). Proved he
 theorem theoremA1 :
     ∃ c : ℝ, 0 < c ∧ ∀ (q : ℕ) [NeZero q],
       lambda1 (GammaBar ⧸ GammaBarCong q) (SbarQuot q) < 1 - c := by
-  sorry
+  obtain ⟨c₁, hc₁, h1⟩ := selbergBrooks_Gamma1
+  obtain ⟨c₂, hc₂, h2⟩ := selbergBrooks_Gamma2
+  let c₀ : ℝ := min c₁ c₂
+  have hc₀ : 0 < c₀ := lt_min hc₁ hc₂
+  let k : ℕ := 2 * 10 ^ 13
+  have hk_pos : (0 : ℝ) < (2 * (k : ℝ) ^ 2) := by positivity
+  let bound : ℝ := (1 / 12 : ℝ) * (c₀ / (2 * (k : ℝ) ^ 2))
+  have hbound_pos : 0 < bound := by positivity
+  let c : ℝ := min (1 / 2 : ℝ) (bound / 2)
+  have hc_pos : 0 < c := lt_min (by norm_num) (by linarith)
+  refine ⟨c, hc_pos, fun q _ => ?_⟩
+  have hq1 : 1 ≤ q := Nat.one_le_iff_ne_zero.mpr (NeZero.ne q)
+  by_cases hq : q = 1
+  · subst hq
+    have hsub : Subsingleton (GammaBar ⧸ GammaBarCong 1) := by
+      refine ⟨fun x y => Quotient.inductionOn₂ x y fun g h => ?_⟩
+      change QuotientGroup.mk' (GammaBarCong 1) g = QuotientGroup.mk' (GammaBarCong 1) h
+      rw [mk_eq_mk_iff_reduceMod]
+      apply Subtype.ext
+      apply Matrix.ext
+      intro i j
+      rw [reduceMod_apply, reduceMod_apply, Ideal.Quotient.eq, Ideal.mem_span_singleton]
+      exact ⟨(g.1 : Matrix (Fin 2) (Fin 2) GaussianInt) i j -
+        (h.1 : Matrix (Fin 2) (Fin 2) GaussianInt) i j, by simp⟩
+    have h0 : lambda1 (GammaBar ⧸ GammaBarCong 1) (SbarQuot 1) = 0 :=
+      lambda1_eq_zero_of_subsingleton (SbarQuot 1)
+    rw [h0]
+    have hc_le : c ≤ 1 / 2 := min_le_left _ _
+    linarith
+  · have hq2 : 2 ≤ q := by omega
+    let H : Fin k → Subgroup (GammaBar ⧸ GammaBarCong q) :=
+      fun i => if Even i.val then Gamma1Quot q else Gamma2Quot q
+    have hprod : ∀ g : GammaBar ⧸ GammaBarCong q,
+        ∃ x : Fin k → GammaBar ⧸ GammaBarCong q, (∀ i, x i ∈ H i) ∧ g = (List.ofFn x).prod := by
+      intro g
+      have hmem : g ∈ Ak (10 ^ 13) q := by rw [lemmaA3 q hq2]; trivial
+      obtain ⟨u, v, hu, hv, hg⟩ := (mem_Ak_iff _ _ _).1 hmem
+      refine ⟨fun i => if Even i.val then u ⟨i.val / 2, by omega⟩ else v ⟨i.val / 2, by omega⟩,
+        fun i => ?_, ?_⟩
+      · dsimp only [H]
+        split_ifs
+        · exact hu _
+        · exact hv _
+      · rw [prod_ofFn_interleave (10 ^ 13) u v, hg]
+    have hA2 := lemmaA2 (SbarQuot q) (inv_mem_SbarQuot q) (closure_SbarQuot q)
+      (by norm_num : 0 < k) H hprod
+    have hSbar_pos : 0 < (SbarQuot q).card :=
+      Finset.card_pos.2 ⟨_, mk_gamma1_mem_SbarQuot q⟩
+    have hSbar_le : ((SbarQuot q).card : ℝ) ≤ 12 := by
+      exact_mod_cast card_SbarQuot_le q
+    have hSbar_rpos : (0 : ℝ) < (SbarQuot q).card := by exact_mod_cast hSbar_pos
+    let f : Subgroup (GammaBar ⧸ GammaBarCong q) → ℝ := fun K =>
+      let D := finsetInter (SbarQuot q) K
+      if D.card = 0 then (0 : ℝ) else
+        (D.card : ℝ) / (SbarQuot q).card * ((1 - lambda1 K D) / (2 * (k : ℝ) ^ 2))
+    have hstep : ∀ (K : Subgroup (GammaBar ⧸ GammaBarCong q)) (T : Finset K),
+        T = finsetInter (SbarQuot q) K → 0 < T.card → lambda1 K T < 1 - c₀ →
+        bound ≤ f K := by
+      intro K T hT hcard_pos hlam
+      dsimp only [f]
+      rw [← hT, ite_eq_right_iff.mpr (fun h => absurd h hcard_pos.ne')]
+      have h1_le : (1 : ℝ) ≤ (T.card : ℝ) := by exact_mod_cast hcard_pos
+      have hratio : (1 / 12 : ℝ) ≤ (T.card : ℝ) / (SbarQuot q).card := by
+        rw [div_le_div_iff₀ (by norm_num : (0 : ℝ) < 12) hSbar_rpos]
+        nlinarith
+      have hgap : c₀ / (2 * (k : ℝ) ^ 2) ≤ (1 - lambda1 K T) / (2 * (k : ℝ) ^ 2) :=
+        div_le_div_of_nonneg_right (by linarith) hk_pos.le
+      exact mul_le_mul hratio hgap (by positivity) (by positivity)
+    have hbound_le : bound ≤
+        ⨅ i : Fin k, let D := finsetInter (SbarQuot q) (H i)
+          if D.card = 0 then (0 : ℝ) else
+            (D.card : ℝ) / (SbarQuot q).card * ((1 - lambda1 (H i) D) / (2 * (k : ℝ) ^ 2)) := by
+      refine le_ciInf fun i => ?_
+      change bound ≤ f (H i)
+      dsimp only [H]
+      by_cases hi : Even i.val
+      · simp only [hi, ↓reduceIte]
+        exact hstep (Gamma1Quot q) (S1Quot q) (intersection_sets q).1 (card_S1Quot_pos q)
+          (lt_of_lt_of_le (h1 q) (by linarith [min_le_left c₁ c₂]))
+      · simp only [hi, ↓reduceIte]
+        exact hstep (Gamma2Quot q) (S2Quot q) (intersection_sets q).2 (card_S2Quot_pos q)
+          (lt_of_lt_of_le (h2 q) (by linarith [min_le_right c₁ c₂]))
+    have hc_lt : c < bound := lt_of_le_of_lt (min_le_right _ _) (by linarith)
+    linarith
 
 end Appendix
 
